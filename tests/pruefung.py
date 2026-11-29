@@ -195,7 +195,7 @@ def desktop(p):
     pruefe('Überhang 1 Feld: L-Verbinder', w == 2 and not xs, f'{w} Keile')
     # Park-Ebenen: 0 Wiese, 1-2 Bäume, 3 Statue, 4 Brunnen, 5 Monument; unter einem Überhang wird abgestuft
     def park(pk, m=0):
-        return pg.evaluate(LEER + f""";(()=>{{NEON.G[210]={{g:2,m:{m},s:1,c:0,sg:[],pk:{pk}}};NEON.rebuild();const B=NEON.B;return[B.tree.n,B.ring.n,B.roof.n]}})()""")
+        return pg.evaluate(LEER + f""";(()=>{{NEON.G[210]={{g:2,m:{m},s:1,c:0,sg:[],pk:{pk}}};NEON.rebuild();const B=NEON.B;return[B.leaf.n,B.ring.n,B.roof.n]}})()""")
     ebenen = [park(k) for k in range(6)]
     pruefe('Park-Ebenen: Wiese, Bäume, Statue, Brunnen, Monument',
            ebenen[0][0] == 0 and ebenen[1][0] >= 1 and ebenen[2][0] >= 2 and ebenen[3][1] >= 1 and ebenen[4][1] >= 1 and ebenen[5][2] >= 1, str(ebenen))
