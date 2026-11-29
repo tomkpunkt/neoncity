@@ -1641,11 +1641,12 @@ function walkRoute(start){
 function setMR(a,o,x,y,z,sx,sy,sz,ry,rx){const c=Math.cos(ry),s=Math.sin(ry),cx=Math.cos(rx),sn=Math.sin(rx);
   a[o]=c*sx;a[o+1]=0;a[o+2]=-s*sx;a[o+3]=0;a[o+4]=s*sn*sy;a[o+5]=cx*sy;a[o+6]=c*sn*sy;a[o+7]=0;a[o+8]=s*cx*sz;a[o+9]=-sn*sz;a[o+10]=c*cx*sz;a[o+11]=0;a[o+12]=x;a[o+13]=y;a[o+14]=z;a[o+15]=1}
 function selfLit(mat,k){mat.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*'+k.toFixed(2)+';')};mat.customProgramCacheKey=()=>'self'+k;return mat}   // Figuren und Autos behalten ihre Farbe
+const PSC={s:1,x:0,y:0,z:0},CAR_S=.8,PED_S=.8;   // Maßstab um einen Ankerpunkt (Fahrzeug- bzw. Personenmitte am Boden)
 class PartSet{constructor(geo,mat,cap,o={}){this.cap=cap;this.n=0;geo=geo.clone();const ap=new Float32Array(cap*4);for(let k=3;k<ap.length;k+=4)ap[k]=-99;geo.setAttribute('aPop',new THREE.InstancedBufferAttribute(ap,4));   // für popify-Materialien: kein Hüpfen
     this.m=new THREE.InstancedMesh(geo,mat,cap);this.m.frustumCulled=false;this.m.castShadow=!!o.cast;this.m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3),3);this.m.instanceColor.setUsage(THREE.DynamicDrawUsage);this.m.count=0;scene.add(this.m)}
   begin(){this.n=0}
-  add(x,y,z,sx,sy,sz,ry,rx,col){if(this.n>=this.cap)return;const n=this.n++;setMR(this.m.instanceMatrix.array,n*16,x,y,z,sx,sy,sz,ry,rx);const C=this.m.instanceColor.array;C[n*3]=col[0];C[n*3+1]=col[1];C[n*3+2]=col[2]}
+  add(x,y,z,sx,sy,sz,ry,rx,col){if(this.n>=this.cap)return;const n=this.n++,k=PSC.s;if(k!==1){x=PSC.x+(x-PSC.x)*k;y=PSC.y+(y-PSC.y)*k;z=PSC.z+(z-PSC.z)*k;sx*=k;sy*=k;sz*=k}setMR(this.m.instanceMatrix.array,n*16,x,y,z,sx,sy,sz,ry,rx);const C=this.m.instanceColor.array;C[n*3]=col[0];C[n*3+1]=col[1];C[n*3+2]=col[2]}
   end(){this.m.count=this.n;this.m.instanceMatrix.needsUpdate=true;this.m.instanceColor.needsUpdate=true}}
 const GCMAX=70,gcars=[];
 // Straßenverkehr nach Vorlage: Kleinwagen, Sportwagen, Taxi, Lieferwagen, Pickup mit Rundumlicht, Lieferroller. Maße in Feldern (1 = 5 m), x = vorn
@@ -1763,14 +1764,14 @@ function stepTraffic(dt){
 }
 function updGCars(dt){
   stepTraffic(dt);carBodyS.begin();carGlowS.begin();carWheelS.begin();carConeS.begin();const beacon=Math.sin(T*9)>0;
-  for(const p of gcars){const [x,z,ry]=carPose(p),cs=Math.cos(ry),sn=Math.sin(ry),K=CARS[p.kind||'hatch'],col=p.col||[.2,.2,.25];
+  for(const p of gcars){const [x,z,ry]=carPose(p),cs=Math.cos(ry),sn=Math.sin(ry),K=CARS[p.kind||'hatch'],col=p.col||[.2,.2,.25];PSC.s=CAR_S;PSC.x=x;PSC.y=D;PSC.z=z;
     const W=(lx,lz)=>[x+cs*lx+sn*lz,z-sn*lx+cs*lz];{const q=W(K.L/2+.3,0);carConeS.add(q[0],D+.017,q[1],.6,1,.32,ry,0,[.32,.3,.24])}
     for(const[lx,ly,lz,sx,sy,sz,c]of K.body){const q=W(lx,lz);carBodyS.add(q[0],D+ly,q[1],sx,sy,sz,ry,0,c==='b'?col:c==='g'?GLAS:c==='a'?p.acc||col:c)}
     for(const[lx,ly,lz,sx,sy,sz,c,k]of K.glow){if(k==='b'&&!beacon)continue;const q=W(lx,lz);carGlowS.add(q[0],D+ly,q[1],sx,sy,sz,ry,0,k==='t'&&p.braking?TAILB:c)}
     const ws=K.wz?[[K.wx,K.wz],[K.wx,-K.wz],[-K.wx,K.wz],[-K.wx,-K.wz]]:[[K.wx,0],[-K.wx,0]];
     for(const[lx,lz]of ws){const q=W(lx,lz);carWheelS.add(q[0],D+K.wr,q[1],K.wr*2,K.ww||.04,K.wr*2,ry,Math.PI/2,TYRE)}
     if(K.brush)for(const[lx,lz]of K.brush){const q=W(lx,lz);carWheelS.add(q[0],D+.015,q[1],.13,.02,.13,ry+T*9*(lz>0?1:-1),0,[2.2,2.2,2.4])}}   // Kehrbürsten drehen sich
-  carBodyS.end();carGlowS.end();carWheelS.end();carConeS.end()}
+  PSC.s=1;carBodyS.end();carGlowS.end();carWheelS.end();carConeS.end()}
 const PMAX=180,peds=[];
 // Passanten nach Vorlage: Beine und Arme schwingen beim Gehen, Kopf, Haare oder Mütze, Jacke oder Mantel, Tasche oder Rucksack, manche mit Neon-Visier. 1,75 m = .35
 const pedS=new PartSet(GEO.box,selfLit(new THREE.MeshStandardMaterial({roughness:.75,metalness:0}),.5),PMAX*18),pedGlowS=new PartSet(GEO.box,new THREE.MeshBasicMaterial(),PMAX*3),
@@ -1818,7 +1819,7 @@ function advancePed(p,dt){
 }
 function updPeds(dt){pedS.begin();pedGlowS.begin();pedUmbS.begin();
   for(const p of peds){advancePed(p,dt);const a=walkGraph.get(p.node),b=p.edge?walkGraph.get(p.edge.to):a,L=p.look||(p.look=pedLook());
-    const x=a.x+(b.x-a.x)*p.t,z=a.z+(b.z-a.z)*p.t,walk=!!p.edge&&p.t>0;if(walk&&Math.hypot(b.x-a.x,b.z-a.z)>1e-4)p.ry=Math.atan2(b.x-a.x,b.z-a.z);
+    const x=a.x+(b.x-a.x)*p.t,z=a.z+(b.z-a.z)*p.t,walk=!!p.edge&&p.t>0;PSC.s=PED_S;PSC.x=x;PSC.y=D;PSC.z=z;if(walk&&Math.hypot(b.x-a.x,b.z-a.z)>1e-4)p.ry=Math.atan2(b.x-a.x,b.z-a.z);
     const ry=p.ry,c=Math.cos(ry),sn=Math.sin(ry),W=(lx,ly,lz)=>[x+c*lx+sn*lz,D+ly,z-sn*lx+c*lz],sw=walk?Math.sin(T*8+p.ph)*.55:0,bob=walk?Math.abs(Math.cos(T*8+p.ph))*.006:0;
     const part=(lx,ly,lz,sx,sy,sz,col,rx=0)=>{const q=W(lx,ly+bob,lz);pedS.add(q[0],q[1],q[2],sx,sy,sz,ry,rx,col)};
     const limb=(lx,hy,len,w,d,ang,col)=>{const q=W(lx,hy+bob-Math.cos(ang)*len/2,Math.sin(ang)*len/2);pedS.add(q[0],q[1],q[2],w,len,d,ry,-ang,col)};   // hängt am Gelenk und pendelt
@@ -1834,7 +1835,7 @@ function updPeds(dt){pedS.begin();pedGlowS.begin();pedUmbS.begin();
     if(L.pack)part(0,.25,-.04,.06,.08,.03,[.12,.12,.15]);if(L.bag)part(.07,.15,0,.025,.045,.055,[.14,.12,.16]);
     if(L.visor){const q=W(0,.33+bob,.024);pedGlowS.add(q[0],q[1],q[2],.044,.011,.008,ry,0,L.visor)}
     if(rainOn){const s1=W(.056,.31,.11),q=W(.05,.395,.07);pedS.add(s1[0],s1[1]+.04+bob,s1[2],.008,.1,.008,ry,0,[.08,.08,.09]);pedUmbS.add(q[0],q[1]+bob,q[2],.065,.045,.065,0,0,L.umb)}}   // Schirm am Stiel
-  pedS.end();pedGlowS.end();pedUmbS.end()}
+  PSC.s=1;pedS.end();pedGlowS.end();pedUmbS.end()}
 // Luftschiff mit Werbung
 const blimp=new THREE.Group();{const b=new THREE.Mesh(new THREE.SphereGeometry(1,24,12),new THREE.MeshStandardMaterial({color:0x1a1c26,roughness:.4,metalness:.6}));b.scale.set(2.4,.7,.7);blimp.add(b);
   const g=new THREE.Mesh(GEO.box,new THREE.MeshStandardMaterial({color:0x101018}));g.scale.set(.8,.2,.3);g.position.y=-.75;blimp.add(g);
