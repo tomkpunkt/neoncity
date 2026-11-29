@@ -945,7 +945,7 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(200,32,16),skyMat);sky.renderO
 const skylineU={uSil:{value:new THREE.Color()}};
 function skylineRing(r,h,dim,rep){const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,96,1,true),new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:false,side:THREE.DoubleSide,
   uniforms:{map:{value:tex.sky},uSil:skylineU.uSil,uDim:{value:dim},uRep:{value:rep}},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`uniform sampler2D map;uniform vec3 uSil;uniform float uDim,uRep;varying vec2 vUv;void main(){vec4 t=texture2D(map,vec2(vUv.x*uRep,vUv.y));vec3 c=uSil*(.45+uDim*.5)+t.rgb*uDim*1.4;gl_FragColor=vec4(c,t.a);}`}));
+  fragmentShader:`uniform sampler2D map;uniform vec3 uSil;uniform float uDim,uRep;varying vec2 vUv;void main(){vec4 t=texture2D(map,vec2(vUv.x*uRep,vUv.y));vec3 c=uSil*(.45+uDim*.5)+t.rgb*uDim*.75;gl_FragColor=vec4(c,t.a);}`}));
   m.position.y=h/2-.6;m.renderOrder=-9;scene.add(m);return m}
 skylineRing(95,40,.55,4);skylineRing(70,26,.8,3);
 // Wasser: Reflector mit Wellen-Verzerrung, Nebel und Regenringen
@@ -977,7 +977,7 @@ vec2 uv=clamp(vUv.xy/vUv.w+w*.0055,0.,1.);
 vec3 reflected=texture2D(tDiffuse,uv).rgb;
 vec3 eye=cameraPosition-vW;
 float grazing=1.-clamp(eye.y*inversesqrt(max(dot(eye,eye),.0001)),0.,1.);
-vec3 col=uTint+reflected*(.42+.51*grazing*grazing);
+vec3 col=uTint+reflected*(.62+.36*grazing*grazing);
 col=mix(uFogC,col,exp(-uFogD*uFogD*dot(eye,eye)));gl_FragColor=vec4(col,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
@@ -1074,7 +1074,7 @@ function lamp(c,i,j,ci,conn){const curbs=[0,1,2,3].filter(d=>!conn[d]);if(!curbs
   B.cyl.add(px,D+.45,pz,.03,.9,.03,0,DARK,ci);const lc=hash(i,j,17)<.5?LAMP_A:LAMP_B;B.glow.add(px-DX[d]*.08,D+.9,pz-DZ[d]*.08,d%2?.06:.18,.03,d%2?.18:.06,0,lc,ci);B.refl.add(px-DX[d]*.12,D+.017,pz-DZ[d]*.12,.42,1,.42,0,mul(lc,.22),ci)}
 // Nasser Boden: Neon der angrenzenden Fassaden spiegelt sich als weicher Streifen
 function wetRefl(i,j,ci){const x=wx(i),z=wz(j);for(let d=0;d<4;d++){const n=at(i+DX[d],j+DZ[d]);if(!n||!(n.m&1)||hash(i,j,d,61)>.65)continue;const u=(hash(i,j,d,62)-.5)*.6,X=d%2===0;
-  B.refl.add(x+DX[d]*.26+TX[d]*u,D+.016,z+DZ[d]*.26+TZ[d]*u,X?.5:.16,1,X?.16:.5,0,mul(PG[n.c],.3),ci)}}
+  B.refl.add(x+DX[d]*.26+TX[d]*u,D+.016,z+DZ[d]*.26+TZ[d]*u,X?.5:.16,1,X?.16:.5,0,mul(PG[n.c],.45),ci)}}
 const streetMarks=new Map();
 function roadCell(c,i,j,ci){const x=wx(i),z=wz(j),v=.85+hash(i,j,8)*.3,top=D+.013,ax=roadKind(i,j),nbs=[0,1,2,3].map(d=>at(i+DX[d],j+DZ[d])),conn=nbs.map(isWalk);
   B.asph.add(x,D+.006,z,1,.012,1,0,[v,v,v],ci);
@@ -1209,7 +1209,7 @@ function segTop(c,i,j,ci,k,x,z,x0,x1,z0,z1,F,Gl,shp,isTop){
     for(const sd of[-1,1])B.glow.add(cx+sd*.16,y+.02,cz,.07,.008,.52,0,HPAD,ci);B.glow.add(cx,y+.02,cz,.32,.008,.07,0,HPAD,ci);
     for(const[a,b]of[[1,1],[1,-1],[-1,1],[-1,-1]])B.blink.add(cx+a*.78,y+.03,cz+b*.78,.05,.05,.05,0,RED,ci)}}
   else if(!c.rt){const nAc=st===0?(tp>=6?1+(r(3)<.5?1:0):1):1+Math.floor(r(3)*2.5);for(let t=0;t<2;t++)if(r(30+t)<.6)B.cyl.add(rx+(r(32+t)-.5)*(w-.2),top+.1,rz+(r(34+t)-.5)*(dz-.2),.07,.18,.07,0,TANK,ci);   // Lüftungsrohre   // hohe Konzerndächer: Klimaanlagenfor(let t=0;t<nAc;t++)B.dark.add(rx+(r(4+t)-.5)*(w-.32),top+.09,rz+(r(8+t)-.5)*(dz-.32),.18,.13,.15,r(12+t)*1.5,DARK,ci);
-    if((st===1||st===2)&&r(13)<.3){const ox=(r(14)-.5)*.3,oz=(r(15)-.5)*.3;B.dark.add(rx+ox,top+.07,rz+oz,.36,.14,.36,0,DARK2,ci);B.cyl.add(rx+ox,top+.35,rz+oz,.46,.42,.46,0,TANK,ci)}
+    if((st===1||st===2)&&r(13)<.3){const ox=(r(14)-.5)*.3,oz=(r(15)-.5)*.3;B.dark.add(rx+ox,top+.07,rz+oz,.3,.14,.3,0,DARK2,ci);B.cyl.add(rx+ox,top+.32,rz+oz,.38,.36,.38,0,TANK,ci)}
     if(st===2&&r(16)<.6)B.roof.add(rx+(r(17)-.5)*.3,top+.12,rz+(r(18)-.5)*.3,.45,.2,.45,0,TARP[(r(19)*3)|0],ci)}
   if(!pag&&!heli&&!c.rt&&((tp>=7&&r(20)<.55)||r(20)<.15)){const ah=.4+r(21)*(tp>=8?1.2:.6),ox=(r(22)<.5?-1:1)*(w/2-.12),oz=(r(23)<.5?-1:1)*(dz/2-.12);B.dark.add(rx+ox,top+ah/2,rz+oz,.02,ah,.02,0,DARK,ci);B.blink.add(rx+ox,top+ah+.02,rz+oz,.045,.045,.045,0,RED,ci)}
   if(bb){const d=open.length?open[(r(24)*open.length)|0]:0,[px,pz,fw]=facePos(d,x,z,x0,x1,z0,z1),bw=Math.min(.86,fw-.08),bh=.5,by=top+.2+bh/2,ad=(r(25)*3)|0;
@@ -1330,7 +1330,7 @@ function signs(c,i,j,ci,Gl,scr){const list=c.sg.length?c.sg:autoSign(c,i,j),x=wx
     const two=(!sw||shh===2)&&hasF(c,L+1)&&!occ(i+DX[d],j+DZ[d],L+1),sh=two?H*1.7:H*.82,cy=D+L*H+(two?H:H/2),ex=extents(c,i,j,L),fx=x+DX[d]*(.5-GAP),fz=z+DZ[d]*(.5-GAP);
     let neg=!ex.shp[d],pos=!ex.shp[(d+3)%4];const cuts=CUTS.get(ci*100+L*4+d);if(cuts)for(const[cx,cz]of cuts){if((cx-fx)*TX[d]+(cz-fz)*TZ[d]<0)neg=false;else pos=false}
     let side=hash(i,j,L*4+d,30)<.5?-1:1;if(side<0&&!neg)side=pos?1:0;else if(side>0&&!pos)side=neg?-1:0;
-    const u=side*.34,bx=fx+TX[d]*u,bz=fz+TZ[d]*u,wdt=.3,co=.04+wdt/2,sx=bx+DX[d]*co,sz=bz+DZ[d]*co,col=mul(hash(i,j,L,31)<.5?Gl:PG[(hash(i,j,L,32)*8)|0],2.6),r1=DROT[d]+Math.PI/2;
+    const u=side*.34,bx=fx+TX[d]*u,bz=fz+TZ[d]*u,wdt=.3,co=.04+wdt/2,sx=bx+DX[d]*co,sz=bz+DZ[d]*co,col=mul(hash(i,j,L,31)<.5?Gl:PG[(hash(i,j,L,32)*8)|0],hash(i,j,L,35)<.3?2.6:1.5),r1=DROT[d]+Math.PI/2;
     B.dark.add(sx,cy,sz,.03,sh+.05,wdt+.03,DROT[d],DARK2,ci);
     B.sign.add(sx+TX[d]*.017,cy,sz+TZ[d]*.017,wdt,sh,1,r1,col,ci,ATL_V[e%16]);B.sign.add(sx-TX[d]*.017,cy,sz-TZ[d]*.017,wdt,sh,1,r1+Math.PI,col,ci,ATL_V[e%16]);
     B.glow.add(bx+DX[d]*(.04+wdt+.01),cy,bz+DZ[d]*(.04+wdt+.01),.035,sh+.05,.014,DROT[d],mul(col,.8),ci);
