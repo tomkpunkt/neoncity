@@ -127,6 +127,11 @@ body.photo .exitphoto{display:grid;opacity:.55}
 .track b{display:block;color:var(--ink);font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .track>svg{width:20px;height:20px;flex:none;fill:none;stroke:var(--cy);stroke-width:1.8}
 .track span small{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.track #trD{letter-spacing:0;text-transform:none;font-size:12px;color:#cfc8ee;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trgo{flex:none;height:30px;padding:0 12px;border-radius:9px;border:1px solid var(--mag);background:rgba(255,42,109,.22);color:#fff;font-size:13px;font-weight:600;cursor:pointer}
+.trgo:hover{background:rgba(255,42,109,.4)}
+.tool.suggest{animation:tsug 1.8s ease-in-out infinite}
+@keyframes tsug{50%{color:#c9fbff;box-shadow:inset 0 0 0 1px rgba(22,230,255,.7),0 0 18px rgba(22,230,255,.45)}}
 .track span{display:block;min-width:0}
 .track i{position:relative;width:96px;height:4px;border-radius:2px;background:rgba(255,255,255,.12);flex:none;overflow:hidden}
 .track i em{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--mag),var(--cy));border-radius:2px;transition:width .5s}
@@ -137,7 +142,7 @@ body.photo .exitphoto{display:grid;opacity:.55}
 .gtabs{display:flex;gap:4px;padding:8px 8px 0;border-bottom:1px solid var(--line)}
 .gtabs button{flex:1;height:40px;border:0;border-bottom:2px solid transparent;background:none;color:var(--mut);font-size:15px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
 .gtabs button[aria-selected=true]{color:#fff;border-bottom-color:var(--mag)}
-.gtabs button small{font-size:12px;font-weight:500;color:var(--cy)}
+.gtabs button small{font-size:12px;font-weight:500;color:var(--cy);margin-left:4px}
 .gtabs .gx{flex:none;width:40px;font-size:22px;font-weight:400}
 .glist{overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin}
 .card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:rgba(255,255,255,.03);display:grid;gap:6px}
@@ -151,9 +156,10 @@ body.photo .exitphoto{display:grid;opacity:.55}
 .card.main .ct b{font-size:18px}
 .card.main p{font-size:14px;color:#d8d2f2}
 .card.main .bar{height:7px}
+.card.main .cgo{justify-self:start}
 .card .ck{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#ff8fb3}
 .gnote{margin:0 2px;font-size:12px;color:var(--mut)}
-.gown{margin:0 2px 2px;font-size:12.5px;color:#bff7ff}
+.gown{margin:0 2px 2px;font-size:12.5px;color:#bff7ff;line-height:1.5}
 .badge .bn{display:block;font-size:11px;color:var(--mut);margin-top:2px;font-variant-numeric:tabular-nums}
 .badge em{height:4px}
 .gdone summary{cursor:pointer;list-style:none;margin-bottom:6px}
@@ -179,8 +185,11 @@ body.photo .exitphoto{display:grid;opacity:.55}
 .badge b{display:block;font-size:13px}
 .badge span{display:block;font-size:12px;color:rgba(239,234,255,.68);line-height:1.25}
 .badge.got i{background:linear-gradient(135deg,var(--mag),#b44dff 50%,var(--cy));color:#fff;box-shadow:0 0 14px rgba(255,42,109,.5)}
-.badge:not(.got){opacity:.6}
-.gfoot{border-top:1px solid var(--line);padding:10px 12px;display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
+.badge:not(.got){opacity:.78}
+.badge.near{opacity:1;border-color:rgba(255,42,109,.6);background:rgba(255,42,109,.08)}
+.badge.got{border-color:rgba(255,201,58,.45);background:linear-gradient(135deg,rgba(255,201,58,.12),rgba(255,42,109,.06))}
+.badge.got i{background:linear-gradient(135deg,#ffe28a,#ffb13a 45%,#ff2a6d);box-shadow:0 0 14px rgba(255,201,58,.55)}
+.gfoot{border-top:1px solid var(--line);padding:8px 12px;display:flex;align-items:center;gap:10px;font-size:13px;cursor:pointer;color:var(--mut)}
 .gfoot input{width:18px;height:18px;accent-color:var(--cy)}
 .gfoot small{display:block;color:var(--mut);font-size:12px}
 .ach{left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 64px);transform:translate(-50%,-20px) scale(.96);opacity:0;visibility:hidden;display:flex;align-items:center;gap:12px;padding:10px 18px 10px 10px;background:linear-gradient(90deg,rgba(255,42,109,.22),rgba(22,230,255,.12)),var(--pan2);border:1px solid rgba(255,42,109,.6);border-radius:16px;box-shadow:0 0 30px rgba(255,42,109,.35);transition:opacity .35s,transform .45s cubic-bezier(.2,1.4,.4,1);z-index:7}
@@ -197,7 +206,7 @@ body.idle .ach.show{opacity:1;pointer-events:auto}
 body.photo .wish,body.idle .wish{display:none}
 .st.locked{opacity:.55;border-style:dashed}
 .st.locked::after{content:'';display:inline-block;width:9px;height:9px;margin-left:6px;border:1.6px solid currentColor;border-radius:2px;border-top-width:3px;vertical-align:-1px}
-@media (max-width:760px){.track{position:fixed;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 154px);max-width:none;width:auto;margin:0;padding:6px 10px}.track b{font-size:14px}.track i{flex:1}.toast{top:calc(max(12px,env(safe-area-inset-top)) + 206px)!important}.goals{left:0;right:0;bottom:0;top:auto;width:auto;max-height:64dvh;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)}body.sheet .dock{opacity:0;pointer-events:none}.badges{grid-template-columns:1fr}.track{max-width:calc(100vw - 28px)}.ach{top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 130px)}}
+@media (max-width:760px){.track{position:fixed;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 154px);max-width:none;width:auto;margin:0;padding:6px 10px}.track b{font-size:14px}.track i{flex:1}.toast{top:calc(max(12px,env(safe-area-inset-top)) + 206px)!important}.goals{left:0;right:0;bottom:0;top:auto;width:auto;max-height:52dvh;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)}body.sheet .dock{opacity:0;pointer-events:none}.badges{grid-template-columns:1fr}.track{max-width:calc(100vw - 28px)}.ach{top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 130px)}}
 @media (prefers-reduced-motion:reduce){.toast,.ui,.load{transition:none}}
 </style>
 <script>
@@ -406,7 +415,7 @@ const english={
   "Ziehe selbst ein Gebäude auf {n} Etagen": "Raise a building to {n} floors yourself",
   "Von dir gebaut: {f} Etagen · {p} Parkfelder · {s} Schilder · {r} Straßen": "Built by you: {f} floors · {p} park tiles · {s} signs · {r} roads",
   "{w} Wünsche erfüllt": "{w} wishes granted","Hier fehlt Grün!": "This place needs green!","Mehr Licht hier!": "More light here!","Wir brauchen Wohnungen!": "We need homes!","Eine Straße wäre gut!": "A road would be nice!","Danke!": "Thanks!",
-  "Zuhörerin": "Good listener","Erfülle 5 Wünsche aus dem Stadtgeflüster": "Grant 5 wishes from the city whispers"
+  "Zuhörerin": "Good listener","Los": "Go","{n} von dir": "{n} by you","Von dir gebaut": "Built by you","Erfülle 5 Wünsche aus dem Stadtgeflüster": "Grant 5 wishes from the city whispers"
 };
 const languageKey='neonstadt-language';
 let language=/^de(?:-|$)/i.test(navigator.language)?'de':'en';
@@ -447,7 +456,7 @@ window.addEventListener('error',e=>{
 <canvas id="c" tabindex="0" aria-label="Spielfläche von Neon City"></canvas>
 
 <header class="ui top">
-  <div class="brand"><h1>Neon City</h1><p><span id="dist">Distrikt</span> · <b id="stat">0 Etagen</b></p><div class="track" id="track" role="button" tabindex="0" title="Aufträge und Erfolge (J)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18M12 9v11M12 9c-2-4-6-4-6-1.5S10 9 12 9c2 0 6 .5 6-1.5S14 5 12 9"/></svg><span><small id="trK">Auftrag</small><b id="trT"></b></span><i><em id="trB"></em></i><small id="trV"></small></div></div>
+  <div class="brand"><h1>Neon City</h1><p><span id="dist">Distrikt</span> · <b id="stat">0 Etagen</b></p><div class="track" id="track" role="button" tabindex="0" title="Aufträge und Erfolge (J)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18M12 9v11M12 9c-2-4-6-4-6-1.5S10 9 12 9c2 0 6 .5 6-1.5S14 5 12 9"/></svg><span><small id="trK">Auftrag</small><b id="trT"></b><small id="trD"></small></span><i><em id="trB"></em></i><small id="trV"></small><button class="trgo" id="trGo">Los</button></div></div>
   <div class="daybar" id="daybar">
     <svg class="i dmoon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
     <div class="dtrack"><svg class="i dsun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg><input type="range" id="tday" min="0" max="1435" step="5" value="1320" aria-label="Tageszeit"></div>
@@ -1634,7 +1643,7 @@ const GCMAX=70,gcars=[];
 // Straßenverkehr nach Vorlage: Kleinwagen, Sportwagen, Taxi, Lieferwagen, Pickup mit Rundumlicht, Lieferroller. Maße in Feldern (1 = 5 m), x = vorn
 const carBodyS=new PartSet(GEO.box,popify(new THREE.MeshStandardMaterial({roughness:.35,metalness:.45,envMapIntensity:1.4,emissive:0x0e0e16}),{bounce:true}),GCMAX*12,{cast:true}),
   carGlowS=new PartSet(GEO.box,new THREE.MeshBasicMaterial(),GCMAX*7),carWheelS=new PartSet(new THREE.CylinderGeometry(.5,.5,1,10),new THREE.MeshStandardMaterial({color:0x111116,roughness:.8}),GCMAX*4);
-const GLAS=[.05,.07,.1],TYRE=[1,1,1],HEAD=[3,2.9,2.5],TAIL=[2.6,.1,.08],TAILB=[4,.2,.12],
+const GLAS=[.05,.07,.1],TYRE=[1,1,1],HEAD=[1.7,1.65,1.45],TAIL=[2.6,.1,.08],TAILB=[4,.2,.12],
   CARPAL={hatch:[[.24,.08,.42],[.42,.04,.06],[.04,.12,.36],[.3,.3,.34],[.55,.3,.06]],sport:[[.02,.22,.24],[.32,.02,.2],[.03,.03,.04]],taxi:[[.7,.42,.04]],van:[[.62,.6,.56]],pickup:[[.14,.2,.34]],scoot:[[.36,.05,.12]]};
 // Teile je Typ: [x,y,z, sx,sy,sz, Farbe] – Farbe 'b' Lack, 'g' Glas, 'a' Akzent, sonst RGB; Glühteile: [x,y,z,sx,sy,sz,Farbe,Art]
 const CARS={
@@ -1752,11 +1761,17 @@ function updGCars(dt){
   carBodyS.end();carGlowS.end();carWheelS.end()}
 const PMAX=180,peds=[];
 // Passanten nach Vorlage: Beine und Arme schwingen beim Gehen, Kopf, Haare oder Mütze, Jacke oder Mantel, Tasche oder Rucksack, manche mit Neon-Visier. 1,75 m = .35
-const pedS=new PartSet(GEO.box,popify(new THREE.MeshStandardMaterial({roughness:.75,metalness:0,emissive:0x141420}),{bounce:true}),PMAX*16),pedGlowS=new PartSet(GEO.box,new THREE.MeshBasicMaterial(),PMAX*2),
+const pedS=new PartSet(GEO.box,popify(new THREE.MeshStandardMaterial({roughness:.75,metalness:0,emissive:0x141420}),{bounce:true}),PMAX*18),pedGlowS=new PartSet(GEO.box,new THREE.MeshBasicMaterial(),PMAX*3),
   pedUmbS=new PartSet(new THREE.ConeGeometry(1,.45,8),new THREE.MeshBasicMaterial({transparent:true,opacity:.72,depthWrite:false}),PMAX);
 const SKIN=[[.62,.42,.3],[.45,.28,.18],[.3,.18,.11],[.7,.52,.38],[.55,.36,.24]],HAIR=[[.05,.04,.05],[.2,.1,.05],[.35,.1,.3],[.5,.5,.52],[.06,.2,.22]],
   JACKET=[[.3,.16,.45],[.1,.3,.32],[.55,.38,.12],[.6,.22,.08],[.3,.1,.25],[.18,.18,.24],[.25,.42,.36],[.42,.08,.16]],PANTS=[[.1,.09,.13],[.16,.15,.2],[.2,.17,.12],[.08,.1,.14]],VISOR=[[.3,2.6,2.2],[2.6,.3,1.5],[2.6,1.6,.2]];
-function pedLook(){const R=()=>Math.random(),pk=a=>a[(R()*a.length)|0];return{skin:pk(SKIN),hair:pk(HAIR),jacket:pk(JACKET),pants:pk(PANTS),coat:R()<.35,hat:R()<.25,visor:R()<.3?pk(VISOR):null,bag:R()<.3,pack:R()<.25,umb:pk(PARKC)}}
+// Typen nach Vorlage: Kapuzenmantel mit Rucksack, Schürze, Overall mit Reflexstreifen, langer Mantel, ältere Person mit Tasche, Alltag
+function pedLook(){const R=()=>Math.random(),pk=a=>a[(R()*a.length)|0],L={skin:pk(SKIN),hair:pk(HAIR),jacket:pk(JACKET),pants:pk(PANTS),coat:R()<.3,hat:R()<.2,visor:R()<.3?pk(VISOR):null,bag:R()<.25,pack:R()<.2,umb:pk(PARKC),kind:'casual'},k=R();
+  if(k<.16)Object.assign(L,{kind:'hood',coat:true,jacket:[.1,.3,.32],pack:true,hat:false,visor:VISOR[0]});
+  else if(k<.28)Object.assign(L,{kind:'apron',coat:false,jacket:[.62,.58,.5],apron:[.55,.38,.14],hat:false});
+  else if(k<.4)Object.assign(L,{kind:'worker',coat:false,jacket:[.6,.22,.06],pants:[.6,.22,.06],hat:true,visor:VISOR[2],bag:true});
+  else if(k<.52)Object.assign(L,{kind:'elder',coat:true,jacket:[.25,.42,.36],hair:[.6,.6,.62],hat:false,visor:null,bag:true,pack:false});
+  return L}
 
 function rebuildPeds(){
   const nodes=Array.from(walkGraph.keys()).filter(id=>walkGraph.get(id).links.length);
@@ -1801,6 +1816,9 @@ function updPeds(dt){pedS.begin();pedGlowS.begin();pedUmbS.begin();
     const um=rainOn?.9:0;limb(.056,.29,.12,.022,.025,um?-.9:-sw*.8,L.jacket);limb(-.056,.29,.12,.022,.025,sw*.8,L.jacket);   // mit Schirm: rechter Arm hält ihn hoch
     for(const[sd,an]of[[1,um?-.9:-sw*.8],[-1,sw*.8]]){const q=W(sd*.056,.29-Math.cos(an)*.125,Math.sin(an)*.125);pedS.add(q[0],q[1]+bob,q[2],.022,.022,.022,ry,0,L.skin)}   // Hände
     part(0,.326,0,.045,.045,.045,L.skin);part(0,.354,-.003,L.hat?.056:.05,L.hat?.022:.018,L.hat?.056:.052,L.hat?L.jacket.map(v=>v*.6):L.hair);
+    if(L.kind==='hood'){part(0,.338,-.006,.058,.06,.058,L.jacket)}   // Kapuze über dem Kopf
+    if(L.apron)part(0,.2,.029,.07,.15,.006,L.apron);   // Schürze vorn
+    if(L.kind==='worker'){for(const y of[.1,.2]){const q=W(0,y+bob,.027);pedGlowS.add(q[0],q[1],q[2],.084,.008,.004,ry,0,[1.6,1.6,1.5])}}   // Reflexstreifen
     if(L.pack)part(0,.25,-.04,.06,.08,.03,[.12,.12,.15]);if(L.bag)part(.07,.15,0,.025,.045,.055,[.14,.12,.16]);
     if(L.visor){const q=W(0,.33+bob,.024);pedGlowS.add(q[0],q[1],q[2],.044,.011,.008,ry,0,L.visor)}
     if(rainOn){const s1=W(.056,.31,.11),q=W(.05,.43,.07);pedS.add(s1[0],s1[1]+.06+bob,s1[2],.008,.14,.008,ry,0,[.08,.08,.09]);pedUmbS.add(q[0],q[1]+bob,q[2],.065,.045,.065,0,0,L.umb)}}   // Schirm am Stiel
@@ -2279,7 +2297,7 @@ function translateTools(){
 translateLabels();
 translateTools();
 const press=(sel,attr,val)=>document.querySelectorAll(sel).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===String(val))));
-function setTool(t,quiet){state.tool=t;if(coarse&&!quiet)toast(TOOLS.find(a=>a[0]===t)[1]);press('.tool','t',t);$('#rowPal').hidden=!(t==='build'||t==='paint');$('#rowCorner').hidden=t!=='corner';$('#rowStreet').hidden=t!=='street';$('#rowShape').hidden=t!=='shape';$('#rowHint').hidden=!HINTS[t];$('#rowHintP').textContent=tr(HINTS[t]||'')+(t==='park'?tr(HINTS.parkRoof):'');sfx('ui');gSnap=true;showRegion(null);ghost.visible=false;if(hoverXY&&lastPtr==='mouse')hover(...hoverXY)}
+function setTool(t,quiet){state.tool=t;if(!quiet&&window.PROG){(PROG.toolUsed=PROG.toolUsed||{})[t]=1;suggest(null)}if(coarse&&!quiet)toast(TOOLS.find(a=>a[0]===t)[1]);press('.tool','t',t);$('#rowPal').hidden=!(t==='build'||t==='paint');$('#rowCorner').hidden=t!=='corner';$('#rowStreet').hidden=t!=='street';$('#rowShape').hidden=t!=='shape';$('#rowHint').hidden=!HINTS[t];$('#rowHintP').textContent=tr(HINTS[t]||'')+(t==='park'?tr(HINTS.parkRoof):'');sfx('ui');gSnap=true;showRegion(null);ghost.visible=false;if(hoverXY&&lastPtr==='mouse')hover(...hoverXY)}
 $('#tools').onclick=e=>{const b=e.target.closest('.tool');if(b)setTool(b.dataset.t)};
 $('#sws').onclick=e=>{const b=e.target.closest('.sw');if(!b)return;state.color=+b.dataset.c;press('.sw','c',state.color);sfx('ui')};
 $('#sts').onclick=e=>{const b=e.target.closest('.st');if(!b)return;if(+b.dataset.s>=0&&!styleOK(+b.dataset.s)){refuse(tr('Stil „{name}“ ist noch gesperrt · siehe Aufträge',{name:tr(STY[+b.dataset.s])}));return}state.style=+b.dataset.s;press('#sts .st','s',state.style);sfx('ui')};
@@ -2296,7 +2314,7 @@ function districtLabel(){
 }
 function stats(){
   const count=STATS.floors,height=STATS.tallest;
-  $('#stat').textContent=tr(count===1?'{count} Etage · höchster Turm {height}':'{count} Etagen · höchster Turm {height}',{count,height});
+  $('#stat').textContent=tr(count===1?'{count} Etage · höchster Turm {height}':'{count} Etagen · höchster Turm {height}',{count,height})+(window.PROG&&PROG.cnt.floors?' · '+tr('{n} von dir',{n:PROG.cnt.floors}):'');
   $('#dist').textContent=districtLabel()
 }
 function rebuild(){streetMarks.clear();buildAll();buildStreetGraph();rebuildAux();rebuildTrains();updLanes();rebuildPeds();rebuildGCars();stats()}
@@ -2398,13 +2416,13 @@ function areaFrame(){const a=areaSize(),h=a/2,y=D+.03;areaLine.geometry.dispose(
 function showArea(t){areaFlash=Math.max(areaFlash,t)}
 // Aufträge: der Reihe nach freigeschaltet (req), Fortschritt zählt nur, was du selbst baust
 const AUF=[
-  {id:'wohn',t:'Wohnraum',d:'Baue {n} neue Etagen',n:30,v:()=>PROG.cnt.floors,rw:'Stil „Konzern“',give:()=>PROG.styles.push(0),go:()=>{setTool('build');state.style=0;press('#sts .st','s',0)}},
-  {id:'gruen',t:'Grüne Lunge',d:'Lege {n} Parkfelder an',n:6,v:()=>PROG.cnt.parks,rw:'Statue, Brunnen und Monument',give:()=>PROG.park=PKMAX,go:()=>setTool('park')},
-  {id:'licht',t:'Lichtermeer',d:'Setze {n} Leuchtschilder oder Werbetafeln',n:8,v:()=>PROG.cnt.signs,rw:'Baugebiet 18 × 18',give:()=>PROG.area=Math.max(PROG.area,1),go:()=>showArea(4)},
-  {id:'verkehr',t:'Verkehrsader',d:'Baue {n} Straßenfelder',n:12,v:()=>PROG.cnt.roads,rw:'Magnetbahn auf Dächern',give:()=>PROG.rail=true,go:()=>setTool('street')},
-  {id:'turm',t:'Wolkenkratzer',d:'Ziehe selbst ein Gebäude auf {n} Etagen',n:16,v:()=>PROG.cnt.tall,rw:'Stil „Pagode“',give:()=>PROG.styles.push(3),go:()=>{setTool('build');state.style=3;press('#sts .st','s',3)}},
-  {id:'bahn',t:'Pendlerlinie',d:'Lege {n} Felder Magnetbahn',n:3,v:()=>PROG.cnt.rails,rw:'Baugebiet 20 × 20',give:()=>PROG.area=2,go:()=>showArea(4)},
-  {id:'kultur',t:'Kulturmeile',d:'Hebe einen Park auf „Monument“',n:1,v:()=>PROG.cnt.monument,rw:'Titel „Stadtplanerin“',give:()=>{}}];
+  {id:'wohn',tool:'build',t:'Wohnraum',d:'Baue {n} neue Etagen',n:30,v:()=>PROG.cnt.floors,rw:'Stil „Konzern“',give:()=>PROG.styles.push(0),go:()=>{setTool('build');state.style=0;press('#sts .st','s',0)}},
+  {id:'gruen',tool:'park',t:'Grüne Lunge',d:'Lege {n} Parkfelder an',n:6,v:()=>PROG.cnt.parks,rw:'Statue, Brunnen und Monument',give:()=>PROG.park=PKMAX,go:()=>setTool('park')},
+  {id:'licht',tool:'neon',t:'Lichtermeer',d:'Setze {n} Leuchtschilder oder Werbetafeln',n:8,v:()=>PROG.cnt.signs,rw:'Baugebiet 18 × 18',give:()=>PROG.area=Math.max(PROG.area,1),go:()=>showArea(4)},
+  {id:'verkehr',tool:'street',t:'Verkehrsader',d:'Baue {n} Straßenfelder',n:12,v:()=>PROG.cnt.roads,rw:'Magnetbahn auf Dächern',give:()=>PROG.rail=true,go:()=>setTool('street')},
+  {id:'turm',tool:'shape',t:'Wolkenkratzer',d:'Ziehe selbst ein Gebäude auf {n} Etagen',n:16,v:()=>PROG.cnt.tall,rw:'Stil „Pagode“',give:()=>PROG.styles.push(3),go:()=>{setTool('build');state.style=3;press('#sts .st','s',3)}},
+  {id:'bahn',tool:'street',t:'Pendlerlinie',d:'Lege {n} Felder Magnetbahn',n:3,v:()=>PROG.cnt.rails,rw:'Baugebiet 20 × 20',give:()=>PROG.area=2,go:()=>showArea(4)},
+  {id:'kultur',tool:'park',t:'Kulturmeile',d:'Hebe einen Park auf „Monument“',n:1,v:()=>PROG.cnt.monument,rw:'Titel „Stadtplanerin“',give:()=>{}}];
 const IC={gift:'<rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18M12 9v11M12 9c-2-4-6-4-6-1.5S10 9 12 9c2 0 6 .5 6-1.5S14 5 12 9"/>',star:'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',tower:'<path d="M9 21V6l3-3 3 3v15M6 21h12M12 8v1M12 12v1M12 16v1"/>',leaf:'<path d="M5 19c0-8 6-14 14-14 0 8-6 14-14 14zM5 19l8-8"/>',bolt:'<path d="M13 2 5 13h6l-1 9 8-11h-6z"/>',heli:'<circle cx="12" cy="12" r="8"/><path d="M9 8v8M15 8v8M9 12h6"/>',cloud:'<path d="M7 17a4 4 0 1 1 1-7.9A5 5 0 0 1 18 10a3.5 3.5 0 0 1-.5 7z"/>',cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',orbit:'<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>',cubes:'<path d="M4 8l4-2 4 2v5l-4 2-4-2zM12 13l4-2 4 2v5l-4 2-4-2z"/>',crown:'<path d="M4 18h16l1-10-5 4-4-7-4 7-5-4z"/>',stack:'<path d="M4 7l8-4 8 4-8 4zM4 12l8 4 8-4M4 17l8 4 8-4"/>'};
 const ERF=[
   ['grund','Grundstein','Baue deine erste Etage','star',()=>PROG.cnt.floors>=1,()=>[PROG.cnt.floors,1]],
@@ -2440,7 +2458,7 @@ function progEval(){let ch=false;
   for(const a of AUF){if(PROG.done[a.id])continue;if(a.v()<a.n)break;PROG.done[a.id]=Date.now();a.give();ch=true;PROG.fresh=true;achShow('Auftrag erfüllt',a.t,tr('Neu freigeschaltet: {name}',{name:tr(a.rw)}),'gift',a.go)}   // der Reihe nach: Fortschritt zählt immer, erfüllt wird nur der aktuelle
   for(const[id,t,d,ic,f]of ERF){if(PROG.ach[id]||!f())continue;PROG.ach[id]=Date.now();ch=true;achShow('Erfolg',t,tr(d),ic)}
   if(ch){progSave();areaFrame();updLocks()}progUI()}
-window.progEval=progEval;
+window.progEval=progEval;window.PROG=PROG;
 // Stadtgeflüster: ab und zu äußert ein Passant einen kleinen Wunsch; wer ihn bald erfüllt, sammelt Wünsche (Erfolg „Zuhörerin“)
 const WISH=[['parks','Hier fehlt Grün!'],['signs','Mehr Licht hier!'],['floors','Wir brauchen Wohnungen!'],['roads','Eine Straße wäre gut!']];
 let wish=null,wishT=40;
@@ -2453,12 +2471,14 @@ function wishTick(dt){const el=$('#wish');if(wish){wish.t-=dt;const p=peds[wish.
   let best=-1,bd=.5;peds.forEach((p,n)=>{const a=walkGraph.get(p.node);if(!a)return;const v=new THREE.Vector3(a.x,D+.4,a.z).project(camera);const d=Math.hypot(v.x,v.y);if(v.z<1&&d<bd){bd=d;best=n}});
   if(best<0){wishT=8;return}const cur=AUF.find(a=>!PROG.done[a.id]),pref={gruen:'parks',licht:'signs',wohn:'floors',verkehr:'roads'}[cur?.id],w=WISH.find(x=>x[0]===pref)||WISH[(Math.random()*WISH.length)|0];
   wish={pi:best,k:w[0],v0:PROG.cnt[w[0]],t:14,ok:false};const el2=$('#wish');el2.classList.remove('ok');$('#wishT').textContent=tr(w[1])}
+function suggest(t){document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('suggest',!!t&&b.dataset.t===t&&state.tool!==t))}
 // Oberfläche
 const goalsEl=$('#goals');let gTab='auf';
 function goalsOpen(o){goalsEl.hidden=!o;document.body.classList.toggle('sheet',o);$('#bGoals').setAttribute('aria-expanded',String(o));if(o){PROG.fresh=false;progSave();menuOpen(false);wxOpen(false);progUI();showArea(2.5)}}
 $('#bGoals').onclick=e=>{e.stopPropagation();goalsOpen(goalsEl.hidden);sfx('ui')};$('#gClose').onclick=()=>goalsOpen(false);
 $('#track').onclick=()=>goalsOpen(true);$('#track').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();goalsOpen(true)}};
 addEventListener('pointerdown',e=>{if(!goalsEl.hidden&&!goalsEl.contains(e.target)&&!e.target.closest('#bGoals,#track'))goalsOpen(false)});
+$('#gList').onclick=e=>{const b=e.target.closest('.cgo');if(b){setTool(b.dataset.tool);goalsOpen(false);sfx('ui')}};
 goalsEl.querySelector('.gtabs').onclick=e=>{const b=e.target.closest('[data-gt]');if(!b)return;gTab=b.dataset.gt;progUI();sfx('ui')};
 $('#sandbox').onchange=e=>{PROG.sandbox=e.target.checked;progSave();areaFrame();updLocks();progUI();toast(PROG.sandbox?'Freies Bauen an':'Freies Bauen aus')};
 const esc=t=>String(t).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
@@ -2470,17 +2490,17 @@ function progUI(){
   for(const b of goalsEl.querySelectorAll('[data-gt]'))b.setAttribute('aria-selected',String(b.dataset.gt===gTab));
   $('#sandbox').checked=PROG.sandbox;$('#sbT').textContent=tr('Freies Bauen');$('#sbS').textContent=tr('Alles frei, kein Baugebiet – Aufträge zählen weiter');
   const GIFT=`<svg viewBox="0 0 24 24">${IC.gift}</svg>`,card=(a,kind)=>{const v=Math.min(a.v(),a.n);
-    if(kind==='main')return`<div class="card main"><small class="ck">${esc(tr('Aktueller Auftrag'))}</small><div class="ct"><b>${esc(tr(a.t))}</b><span class="pv">${v} / ${a.n}</span></div><p>${esc(tr(a.d,{n:a.n}))}</p><div class="bar"><i style="width:${(v/a.n*100).toFixed(0)}%"></i></div><span class="rw">${GIFT}${esc(tr(a.rw))}</span></div>`;
+    if(kind==='main')return`<div class="card main"><small class="ck">${esc(tr('Aktueller Auftrag'))}</small><div class="ct"><b>${esc(tr(a.t))}</b><span class="pv">${v} / ${a.n}</span></div><p>${esc(tr(a.d,{n:a.n}))}</p><div class="bar"><i style="width:${(v/a.n*100).toFixed(0)}%"></i></div><span class="rw">${GIFT}${esc(tr(a.rw))}</span><button class="trgo cgo" data-tool="${a.tool}">${esc(tr('Los'))}</button></div>`;
     if(kind==='next')return`<div class="card wait"><div class="ct"><b>${esc(tr(a.t))}</b><span class="pv">${v} / ${a.n}</span></div>${v?`<div class="bar"><i style="width:${(v/a.n*100).toFixed(0)}%"></i></div>`:''}<span class="rw">${GIFT}${esc(tr(a.rw))}</span></div>`;
     return`<div class="card done"><div class="ct"><b>${esc(tr(a.t))}</b><span class="pv">✓</span></div><span class="rw">${GIFT}${esc(tr(a.rw))}</span></div>`};
-  const own=`<p class="gown">${esc(tr('Von dir gebaut: {f} Etagen · {p} Parkfelder · {s} Schilder · {r} Straßen',{f:PROG.cnt.floors,p:PROG.cnt.parks,s:PROG.cnt.signs,r:PROG.cnt.roads}))}${PROG.cnt.wishes?' · '+esc(tr('{w} Wünsche erfüllt',{w:PROG.cnt.wishes})):''}</p>`;
+  const own=`<p class="gown">${esc(tr('Von dir gebaut'))}: ▣ ${PROG.cnt.floors} · ✿ ${PROG.cnt.parks} · ϟ ${PROG.cnt.signs} · ═ ${PROG.cnt.roads}${PROG.cnt.wishes?' · '+esc(tr('{w} Wünsche erfüllt',{w:PROG.cnt.wishes})):''}</p>`;
   if(gTab==='auf'){const act=open[0],next=open.slice(1),done=AUF.filter(a=>PROG.done[a.id]);
     $('#gList').innerHTML=own+(act?card(act,'main'):`<div class="card main"><b>${esc(tr('Alle Aufträge erledigt'))}</b></div>`)+`<p class="gnote">${esc(tr('Es zählt nur, was du selbst baust. Fortschritt für spätere Aufträge sammelst du schon jetzt.'))}</p>`+
       (next.length?`<p class="gsec">${esc(tr('Danach'))}</p>`+next.map(a=>card(a,'next')).join(''):'')+(done.length?`<details class="gdone"><summary class="gsec">${esc(tr('Erledigt'))} · ${done.length}</summary>${done.map(a=>card(a,'done')).join('')}</details>`:'')}
-  else $('#gList').innerHTML=own+'<div class="badges">'+ERF.map(([id,t,d,ic,,pr])=>{const got=!!PROG.ach[id],pv=!got&&pr?pr():null;return`<div class="badge${got?' got':''}"><i><svg viewBox="0 0 24 24">${IC[ic]}</svg></i><div><b>${esc(tr(t))}</b><span>${esc(tr(d))}</span>${pv?`<em><u style="width:${Math.min(100,pv[0]/pv[1]*100).toFixed(0)}%"></u></em><small class="bn">${Math.min(pv[0],pv[1])} / ${pv[1]}</small>`:''}</div></div>`}).join('')+'</div>';
+  else{const rk=e=>PROG.ach[e[0]]?2:e[5]?1-Math.min(1,e[5]()[0]/e[5]()[1]):1.5,list=[...ERF].sort((a,b)=>rk(a)-rk(b)),near=list.find(e=>!PROG.ach[e[0]]);$('#gList').innerHTML=own+'<div class="badges">'+list.map(([id,t,d,ic,,pr])=>{const got=!!PROG.ach[id],pv=!got&&pr?pr():null;return`<div class="badge${got?' got':''}${near&&near[0]===id?' near':''}"><i><svg viewBox="0 0 24 24">${IC[ic]}</svg></i><div><b>${esc(tr(t))}</b><span>${esc(tr(d))}</span>${pv?`<em><u style="width:${Math.min(100,pv[0]/pv[1]*100).toFixed(0)}%"></u></em><small class="bn">${Math.min(pv[0],pv[1])} / ${pv[1]}</small>`:''}</div></div>`}).join('')+'</div>'}
   const cur=open[0],tk=$('#track');tk.hidden=!cur||document.body.classList.contains('photo');
-  if(cur){const v=Math.min(cur.v(),cur.n);$('#trK').textContent=tr('Auftrag');$('#trT').textContent=tr(cur.t);$('#trB').style.width=(v/cur.n*100)+'%';$('#trV').textContent=`${v}/${cur.n}`;tk.title=tr(cur.d,{n:cur.n})+' → '+tr(cur.rw)}
-  $('#goalN').textContent=PROG.fresh?'!':'';$('#bGoals').classList.toggle('pulse',!!PROG.fresh);$('#bGoals').title=tr('Aufträge und Erfolge (J)');$('#bGoals').setAttribute('aria-label',tr('Aufträge und Erfolge'))}
+  if(cur){const v=Math.min(cur.v(),cur.n);$('#trK').textContent=tr('Auftrag');$('#trT').textContent=tr(cur.t);$('#trD').textContent=tr(cur.d,{n:cur.n});$('#trGo').textContent=tr('Los');$('#trGo').onclick=e=>{e.stopPropagation();setTool(cur.tool);sfx('ui');suggest(null)};suggest(PROG.toolUsed?.[cur.tool]?null:cur.tool);$('#trB').style.width=(v/cur.n*100)+'%';$('#trV').textContent=`${v}/${cur.n}`;tk.title=tr(cur.d,{n:cur.n})+' → '+tr(cur.rw)}
+  stats();$('#goalN').textContent=PROG.fresh?'!':'';$('#bGoals').classList.toggle('pulse',!!PROG.fresh);$('#bGoals').title=tr('Aufträge und Erfolge (J)');$('#bGoals').setAttribute('aria-label',tr('Aufträge und Erfolge'))}
 function updLocks(){for(const b of document.querySelectorAll('#sts .st')){const st=+b.dataset.s;b.classList.toggle('locked',st>=0&&!styleOK(st));b.title=st>=0&&!styleOK(st)?tr('Gesperrt'):''}
   if(state.style>=0&&!styleOK(state.style)){state.style=-1;press('#sts .st','s',-1)}}
 areaFrame();updLocks();
