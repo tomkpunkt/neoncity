@@ -1763,7 +1763,7 @@ controls.mouseButtons={LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.PAN,RIGHT:THRE
 controls.touches={ONE:THREE.TOUCH.ROTATE,TWO:THREE.TOUCH.DOLLY_ROTATE};
 controls.target.set(0,2.6,0);
 const camAt=(r,phi,th)=>camera.position.set(controls.target.x+r*Math.sin(phi)*Math.sin(th),controls.target.y+r*Math.cos(phi),controls.target.z+r*Math.sin(phi)*Math.cos(th));
-camAt(20,1.02,.78);
+camAt(22,1.04,.78);
 controls.addEventListener('change',()=>{const t=controls.target;t.x=Math.max(-12,Math.min(12,t.x));t.z=Math.max(-12,Math.min(12,t.z));t.y=Math.max(0,Math.min(9,t.y))});
 function onResize(){const w=innerWidth,h=innerHeight,pr=Q?Math.min(devicePixelRatio,1.75):Math.min(devicePixelRatio,1);renderer.setPixelRatio(pr);renderer.setSize(w,h,false);composer.setPixelRatio(pr);composer.setSize(w,h);
   camera.aspect=w/h;camera.updateProjectionMatrix();water.getRenderTarget().setSize(Math.round(w*pr*.5),Math.round(h*pr*.5));fx.uniforms.uRes.value.set(w*pr,h*pr);tiltH.uniforms.uStep.value.set(3.2/w,0);tiltV.uniforms.uStep.value.set(0,3.2/h);US.value=h*pr/(2*Math.tan(camera.fov*Math.PI/360))}
@@ -2218,7 +2218,7 @@ let loaded=false;for(const key of[LS,LS1]){if(loaded)break;try{const s=localStor
 if(!loaded)generate(7);
 setHour(hour);updWxUI();wxLabels();computeAP();applyAP();setQuality(Q,false);setTilt(tiltOn);onResize();introBirth();rebuild();setTool('build',true);updUndo();
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;if(RM)BIRTH.fill(-99);
-if(GS&&!RM){const o={r:46,phi:.55,th:1.6};camAt(o.r,o.phi,o.th);intro=GS.to(o,{r:20,phi:1.02,th:.78,duration:3.2,ease:'power3.out',onUpdate:()=>camAt(o.r,o.phi,o.th),onComplete:()=>intro=null})}
+if(GS&&!RM){const o={r:46,phi:.55,th:1.6};camAt(o.r,o.phi,o.th);intro=GS.to(o,{r:22,phi:1.04,th:.78,duration:3.2,ease:'power3.out',onUpdate:()=>camAt(o.r,o.phi,o.th),onComplete:()=>intro=null})}
 // ============================================================ Hauptschleife
 let last=performance.now(),fpsT=0,fpsN=0,fpsDone=false;const tiltV3=new THREE.Vector3();
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;UT.value=T;fx.uniforms.uTime.value=T;
