@@ -763,7 +763,7 @@ vec2 pixel=fwidth(uw);
 float footprint=max(pixel.x,pixel.y),det=1.-smoothstep(.045,.17,footprint);
 float aa=.008+max(pixel.x*W,pixel.y*Hh);
 vec3 L=vColor;float lum=max(L.r,max(L.g,L.b)),base=step(.15,lum);
-float per=8.+22.*fract(sd*23.1),tt=uTime/per+sd*17.,cy=floor(tt),since=fract(tt)*per,thr=IROOM==2?.04:(base>.5?.32:.9);
+float per=8.+22.*fract(sd*23.1),tt=uTime/per+sd*17.,cy=floor(tt),since=fract(tt)*per,thr=IROOM==2?.04:(base>.5?mix(.12,.62,h1(floor(vWp.xz+.5)*.37)):.9);
 float on=step(thr,h1(vec2(cy,sd*91.)));
 if(base<.5)L=mix(vec3(1.,.78,.52),vec3(.75,.9,1.),step(.6,fract(sd*41.)))*.8;
 // Selten ein kurzer Aussetzer beim Einschalten, fest pro Fenster und Zyklus.
@@ -1329,7 +1329,7 @@ function prepHeli(){HELI.clear();for(let j=0;j<N-1;j++)for(let i=0;i<N-1;i++){co
 function segTop(c,i,j,ci,k,x,z,x0,x1,z0,z1,F,Gl,shp,isTop){
   const st=c.s,tp=k+1,top=D+tp*H,rx=x+(x0+x1)/2,rz=z+(z0+z1)/2,w=x1-x0,dz=z1-z0,r=n=>hash(i,j,tp*7+n,40);
   if(shp.some(s=>s))for(let q=0;q<4;q++){const[sa,sb]=qScale(q,x0,x1,z0,z1);B['q'+st+shp[q]].add(x,top,z,sa,.024,sb,QROT[q],mul(F,.4),ci)}
-  else B.dark.add(rx,top+.012,rz,w,.024,dz,0,mul(F,.45),ci);
+  else B.dark.add(rx,top+.012,rz,w,.024,dz,0,mul(F,.6),ci);
   const open=[];
   for(let d=0;d<4;d++){if(!occ(i+DX[d],j+DZ[d],tp))open.push(d);if(same(occ(i+DX[d],j+DZ[d],k),c))continue;
     const[px,pz,fw]=faceSpan(ci,k,d,x,z,x0,x1,z0,z1,shp);if(fw<.05)continue;
@@ -1345,7 +1345,7 @@ function segTop(c,i,j,ci,k,x,z,x0,x1,z0,z1,F,Gl,shp,isTop){
     B.cyl.add(cx,y,cz,1.7,.03,1.7,0,DARK2,ci);B.ring.add(cx,y+.02,cz,1.5,1.5,1.5,0,mul(Gl,2.2),ci);
     for(const sd of[-1,1])B.glow.add(cx+sd*.16,y+.02,cz,.07,.008,.52,0,HPAD,ci);B.glow.add(cx,y+.02,cz,.32,.008,.07,0,HPAD,ci);
     for(const[a,b]of[[1,1],[1,-1],[-1,1],[-1,-1]])B.blink.add(cx+a*.78,y+.03,cz+b*.78,.05,.05,.05,0,RED,ci)}}
-  else if(!c.rt){const nAc=st===0?(tp>=6?1+(r(3)<.5?1:0):1):1+Math.floor(r(3)*2.5);for(let t=0;t<2;t++)if(r(30+t)<.6)B.cyl.add(rx+(r(32+t)-.5)*(w-.2),top+.1,rz+(r(34+t)-.5)*(dz-.2),.07,.18,.07,0,TANK,ci);   // Lüftungsrohre   // hohe Konzerndächer: Klimaanlagenfor(let t=0;t<nAc;t++){const ax=rx+(r(4+t)-.5)*(w-.36),az=rz+(r(8+t)-.5)*(dz-.36),ar=r(12+t)*1.5;B.dark.add(ax,top+.1,az,.24,.16,.2,ar,[.07,.07,.08],ci);B.conc.add(ax,top+.185,az,.22,.012,.18,ar,[.3,.3,.32],ci);B.glow.add(ax+.1*Math.cos(ar),top+.15,az-.1*Math.sin(ar),.012,.012,.012,0,[.3,2.4,.6],ci)}   // Klimagerät mit heller Oberseite und Status-LED
+  else if(!c.rt){const nAc=st===0?(tp>=6?1+(r(3)<.5?1:0):1):1+Math.floor(r(3)*2.5);for(let t=0;t<2;t++)if(r(30+t)<.6)B.cyl.add(rx+(r(32+t)-.5)*(w-.2),top+.1,rz+(r(34+t)-.5)*(dz-.2),.07,.18,.07,0,TANK,ci);   // Lüftungsrohre   // hohe Konzerndächer: Klimaanlagenfor(let t=0;t<nAc;t++){const ax=rx+(r(4+t)-.5)*(w-.36),az=rz+(r(8+t)-.5)*(dz-.36),ar=r(12+t)*1.5;B.dark.add(ax,top+.1,az,.24,.16,.2,ar,[.07,.07,.08],ci);B.conc.add(ax,top+.185,az,.22,.012,.18,ar,[.3,.3,.32],ci);B.glow.add(ax+.1*Math.cos(ar),top+.15,az-.1*Math.sin(ar),.022,.022,.022,0,[.3,2.6,.6],ci)}   // Klimagerät mit heller Oberseite und Status-LED
     if((st===1||st===2)&&r(13)<.3){const ox=(r(14)-.5)*.3,oz=(r(15)-.5)*.3;B.dark.add(rx+ox,top+.07,rz+oz,.3,.14,.3,0,DARK2,ci);B.cyl.add(rx+ox,top+.32,rz+oz,.38,.36,.38,0,TANK,ci)}
     if(st===2&&r(16)<.6)B.roof.add(rx+(r(17)-.5)*.3,top+.12,rz+(r(18)-.5)*.3,.45,.2,.45,0,TARP[(r(19)*3)|0],ci)}
   if(!pag&&!heli&&!c.rt&&((tp>=7&&r(20)<.55)||r(20)<.15)){const ah=.4+r(21)*(tp>=8?1.2:.6),ox=(r(22)<.5?-1:1)*(w/2-.12),oz=(r(23)<.5?-1:1)*(dz/2-.12);B.dark.add(rx+ox,top+ah/2,rz+oz,.02,ah,.02,0,DARK,ci);B.blink.add(rx+ox,top+ah+.02,rz+oz,.045,.045,.045,0,RED,ci)}
@@ -1467,7 +1467,7 @@ function signs(c,i,j,ci,Gl,scr){const list=c.sg.length?c.sg:autoSign(c,i,j),x=wx
     const two=(!sw||shh===2)&&hasF(c,L+1)&&!occ(i+DX[d],j+DZ[d],L+1),sh=two?H*1.7:H*.82,cy=D+L*H+(two?H:H/2),ex=extents(c,i,j,L),fx=x+DX[d]*(.5-GAP),fz=z+DZ[d]*(.5-GAP);
     let neg=!ex.shp[d],pos=!ex.shp[(d+3)%4];const cuts=CUTS.get(ci*100+L*4+d);if(cuts)for(const[cx,cz]of cuts){if((cx-fx)*TX[d]+(cz-fz)*TZ[d]<0)neg=false;else pos=false}
     let side=hash(i,j,L*4+d,30)<.5?-1:1;if(side<0&&!neg)side=pos?1:0;else if(side>0&&!pos)side=neg?-1:0;
-    const u=side*.34,bx=fx+TX[d]*u,bz=fz+TZ[d]*u,wdt=.3,co=.04+wdt/2,sx=bx+DX[d]*co,sz=bz+DZ[d]*co,col=mul(hash(i,j,L,31)<.5?Gl:PG[(hash(i,j,L,32)*8)|0],hash(i,j,L,35)<.3?2.6:1.5),r1=DROT[d]+Math.PI/2;
+    const u=side*.34,bx=fx+TX[d]*u,bz=fz+TZ[d]*u,wdt=.3,co=.04+wdt/2,sx=bx+DX[d]*co,sz=bz+DZ[d]*co,col=mul(hash(i,j,L,31)<.5?Gl:PG[(hash(i,j,L,32)*8)|0],hash(i,j,L,35)<.3?1.9:1.3),r1=DROT[d]+Math.PI/2;
     B.dark.add(sx,cy,sz,.03,sh+.05,wdt+.03,DROT[d],DARK2,ci);
     B.sign.add(sx+TX[d]*.017,cy,sz+TZ[d]*.017,wdt,sh,1,r1,col,ci,ATL_V[e%16]);B.sign.add(sx-TX[d]*.017,cy,sz-TZ[d]*.017,wdt,sh,1,r1+Math.PI,col,ci,ATL_V[e%16]);
     B.glow.add(bx+DX[d]*(.04+wdt+.01),cy,bz+DZ[d]*(.04+wdt+.01),.035,sh+.05,.014,DROT[d],mul(col,.8),ci);
@@ -1575,9 +1575,9 @@ function updCars(dt){const MB=carBody.instanceMatrix.array,MG=carGlow.instanceMa
   cars.forEach((c,n)=>{const L=lanes[c.li];c.t+=c.sp*dt*L.dir;if(c.t>20)c.t=-20;if(c.t<-20)c.t=20;c.y+=(L.y-c.y)*Math.min(1,dt*1.2);
     const px=L.ax==='x'?c.t:L.pos,pz=L.ax==='x'?L.pos:c.t,ry=L.ax==='x'?(L.dir>0?0:Math.PI):(L.dir>0?-Math.PI/2:Math.PI/2),cs=Math.cos(ry),sn=Math.sin(ry),y=c.y+Math.sin(T*2+c.ph)*.02;
     const P=(lx,lz)=>[px+cs*lx+sn*lz,pz-sn*lx+cs*lz];
-    let p=P(0,0);setM(MB,n*32,p[0],y,p[1],.88,.16,.38,ry);p=P(-.08,0);setM(MB,n*32+16,p[0],y+.13,p[1],.44,.12,.32,ry);
-    [[.44,.12,0,.012,.03,.05],[.44,-.12,0,.012,.03,.05],[-.44,.12,0,.012,.03,.05],[-.44,-.12,0,.012,.03,.05],[0,0,-.085,.7,.01,.26],[-.08,0,.13,.4,.05,.325]].forEach(([lx,lz,ly,sx,sy,sz],k)=>{const q=P(lx,lz);setM(MG,(n*6+k)*16,q[0],y+ly,q[1],sx,sy,sz,ry)});
-    for(const[k,lz]of[[0,.13],[1,-.13]]){const q=P(-.44-.6,lz);setM(MT,(n*2+k)*16,q[0],y,q[1],1.2,.022,1,ry)}});
+    let p=P(0,0);setM(MB,n*32,p[0],y,p[1],.66,.13,.29,ry);p=P(-.06,0);setM(MB,n*32+16,p[0],y+.1,p[1],.34,.09,.24,ry);
+    [[.33,.09,0,.012,.025,.04],[.33,-.09,0,.012,.025,.04],[-.33,.09,0,.012,.025,.04],[-.33,-.09,0,.012,.025,.04],[0,0,-.07,.52,.01,.2],[-.06,0,.1,.3,.04,.245]].forEach(([lx,lz,ly,sx,sy,sz],k)=>{const q=P(lx,lz);setM(MG,(n*6+k)*16,q[0],y+ly,q[1],sx,sy,sz,ry)});
+    for(const[k,lz]of[[0,.1],[1,-.1]]){const q=P(-.33-.6,lz);setM(MT,(n*2+k)*16,q[0],y,q[1],1.2,.022,1,ry)}});
   carBody.instanceMatrix.needsUpdate=carGlow.instanceMatrix.needsUpdate=carTrail.instanceMatrix.needsUpdate=true}
 // Vier Gehwegecken je Feld. Querungen liegen genau auf den gemalten Streifen.
 const walkGraph=new Map(),crossings=new Map(),roadLinks=new Map();
@@ -1833,7 +1833,7 @@ function updPeds(dt){pedS.begin();pedGlowS.begin();pedUmbS.begin();
     if(L.kind==='worker'){for(const y of[.1,.2]){const q=W(0,y+bob,.027);pedGlowS.add(q[0],q[1],q[2],.084,.008,.004,ry,0,[1.6,1.6,1.5])}}   // Reflexstreifen
     if(L.pack)part(0,.25,-.04,.06,.08,.03,[.12,.12,.15]);if(L.bag)part(.07,.15,0,.025,.045,.055,[.14,.12,.16]);
     if(L.visor){const q=W(0,.33+bob,.024);pedGlowS.add(q[0],q[1],q[2],.044,.011,.008,ry,0,L.visor)}
-    if(rainOn){const s1=W(.056,.31,.11),q=W(.05,.43,.07);pedS.add(s1[0],s1[1]+.06+bob,s1[2],.008,.14,.008,ry,0,[.08,.08,.09]);pedUmbS.add(q[0],q[1]+bob,q[2],.065,.045,.065,0,0,L.umb)}}   // Schirm am Stiel
+    if(rainOn){const s1=W(.056,.31,.11),q=W(.05,.395,.07);pedS.add(s1[0],s1[1]+.04+bob,s1[2],.008,.1,.008,ry,0,[.08,.08,.09]);pedUmbS.add(q[0],q[1]+bob,q[2],.065,.045,.065,0,0,L.umb)}}   // Schirm am Stiel
   pedS.end();pedGlowS.end();pedUmbS.end()}
 // Luftschiff mit Werbung
 const blimp=new THREE.Group();{const b=new THREE.Mesh(new THREE.SphereGeometry(1,24,12),new THREE.MeshStandardMaterial({color:0x1a1c26,roughness:.4,metalness:.6}));b.scale.set(2.4,.7,.7);blimp.add(b);
@@ -1877,7 +1877,7 @@ composer.addPass(fx);
 function setTilt(on){tiltOn=on;tiltH.enabled=tiltV.enabled=on;fx.uniforms.uSat.value=on?1.16:1;try{localStorage.setItem(LST,on?'1':'0')}catch(e){}const b=document.getElementById('bTilt');if(b)b.setAttribute('aria-pressed',String(on));const l=document.getElementById('tLbl');if(l)l.textContent=tr(on?'An':'Aus')}
 // ============================================================ Tageszeit und Wetter
 // Stützpunkte über den Tag; dazwischen wird weich überblendet. day = Tageslicht 0…1, ei = Umgebungslicht, ex = Belichtung.
-const NIGHT={top:'#04020c',mid:'#170a2e',hor:'#561a5c',fog:'#170b26',fd:.019,hs:'#4c4478',hg:'#10303a',hi:.85,mc:'#9cb2e6',mi:.85,bl:.9,ba:'#ff2a8a',bb:'#1ad8ff',bs:.8,wt:'#0a222b',st:1,rain:'#8ccaff',day:0,ei:.7,ex:1.15};
+const NIGHT={top:'#04020c',mid:'#170a2e',hor:'#561a5c',fog:'#170b26',fd:.019,hs:'#4c4478',hg:'#10303a',hi:.85,mc:'#9cb2e6',mi:.85,bl:.9,ba:'#ff2a8a',bb:'#1ad8ff',bs:.8,wt:'#0c2c36',st:1,rain:'#8ccaff',day:0,ei:.7,ex:1.15};
 const DAYK=[
   [0,NIGHT],
   [4.75,{...NIGHT,mid:'#120a2a',hor:'#3a1850',mi:.7}],
