@@ -136,7 +136,7 @@ body.photo .exitphoto{display:grid;opacity:.55}
 .track i{position:relative;width:96px;height:4px;border-radius:2px;background:rgba(255,255,255,.12);flex:none;overflow:hidden}
 .track i em{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--mag),var(--cy));border-radius:2px;transition:width .5s}
 .track small{font-variant-numeric:tabular-nums;flex:none}
-.track[hidden]{display:none}
+.track[hidden],.track.away{display:none}
 .goals{top:calc(max(12px,env(safe-area-inset-top)) + 54px);right:max(14px,env(safe-area-inset-right));width:340px;max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - 70px - 150px);display:flex;flex-direction:column;background:var(--pan2);border:1px solid var(--line);border-radius:16px;z-index:6;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.5)}
 .goals[hidden]{display:none}
 .gtabs{display:flex;gap:4px;padding:8px 8px 0;border-bottom:1px solid var(--line)}
@@ -200,13 +200,15 @@ body.idle .ach.show{opacity:1;pointer-events:auto}
 .ach small{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#ffb3cb}
 .ach b{display:block;font-size:17px;color:#fff}
 .ach span{display:block;font-size:13px;color:var(--mut)}
-.wish{position:fixed;z-index:3;pointer-events:none;transform:translate(-50%,-100%);padding:6px 11px;border-radius:12px 12px 12px 3px;background:var(--pan2);border:1px solid rgba(22,230,255,.6);color:#dffcff;font-size:13px;font-weight:600;white-space:nowrap;box-shadow:0 0 16px rgba(22,230,255,.35)}
+.wish{position:fixed;z-index:3;display:flex;align-items:center;gap:8px;transform:translate(-50%,-100%);padding:6px 11px;border-radius:12px 12px 12px 3px;background:var(--pan2);border:1px solid rgba(22,230,255,.6);color:#dffcff;font-size:13px;font-weight:600;white-space:nowrap;box-shadow:0 0 16px rgba(22,230,255,.35)}
 .wish[hidden]{display:none}
+.wish button{height:26px;padding:0 10px;border-radius:8px;border:1px solid var(--cy);background:rgba(22,230,255,.18);color:#fff;font-size:12px;font-weight:600;cursor:pointer}
+.wish.ok button{display:none}
 .wish.ok{border-color:var(--mag);color:#ffd1e0;box-shadow:0 0 18px rgba(255,42,109,.5)}
 body.photo .wish,body.idle .wish{display:none}
 .st.locked{opacity:.55;border-style:dashed}
 .st.locked::after{content:'';display:inline-block;width:9px;height:9px;margin-left:6px;border:1.6px solid currentColor;border-radius:2px;border-top-width:3px;vertical-align:-1px}
-@media (max-width:760px){.track{position:fixed;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 154px);max-width:none;width:auto;margin:0;padding:6px 10px}.track b{font-size:14px}.track i{flex:1}.toast{top:calc(max(12px,env(safe-area-inset-top)) + 206px)!important}.goals{left:0;right:0;bottom:0;top:auto;width:auto;max-height:52dvh;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)}body.sheet .dock{opacity:0;pointer-events:none}.badges{grid-template-columns:1fr}.track{max-width:calc(100vw - 28px)}.ach{top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 130px)}}
+@media (max-width:760px){.track{position:fixed;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 154px);max-width:none;width:auto;margin:0;padding:6px 10px}.track b{font-size:14px}.track i{flex:1}.toast{top:calc(max(12px,env(safe-area-inset-top)) + 206px)!important}.goals{left:0;right:0;bottom:0;top:auto;width:auto;max-height:46dvh;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)}body.sheet .dock{opacity:0;pointer-events:none}.badges{grid-template-columns:1fr}.track{max-width:calc(100vw - 28px)}.ach{top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 130px)}}
 @media (prefers-reduced-motion:reduce){.toast,.ui,.load{transition:none}}
 </style>
 <script>
@@ -415,7 +417,7 @@ const english={
   "Ziehe selbst ein Gebäude auf {n} Etagen": "Raise a building to {n} floors yourself",
   "Von dir gebaut: {f} Etagen · {p} Parkfelder · {s} Schilder · {r} Straßen": "Built by you: {f} floors · {p} park tiles · {s} signs · {r} roads",
   "{w} Wünsche erfüllt": "{w} wishes granted","Hier fehlt Grün!": "This place needs green!","Mehr Licht hier!": "More light here!","Wir brauchen Wohnungen!": "We need homes!","Eine Straße wäre gut!": "A road would be nice!","Danke!": "Thanks!",
-  "Zuhörerin": "Good listener","Los": "Go","{n} von dir": "{n} by you","Von dir gebaut": "Built by you","Erfülle 5 Wünsche aus dem Stadtgeflüster": "Grant 5 wishes from the city whispers"
+  "Zuhörerin": "Good listener","{n} von {m} erledigt": "{n} of {m} done","{n} von {m} erreicht": "{n} of {m} earned","Auftrag {n} von {m}": "Contract {n} of {m}","fast geschafft!": "almost there!","Los": "Go","{n} von dir": "{n} by you","Von dir gebaut": "Built by you","Erfülle 5 Wünsche aus dem Stadtgeflüster": "Grant 5 wishes from the city whispers"
 };
 const languageKey='neonstadt-language';
 let language=/^de(?:-|$)/i.test(navigator.language)?'de':'en';
@@ -503,7 +505,7 @@ window.addEventListener('error',e=>{
   <label class="gfoot"><input type="checkbox" id="sandbox"><span><span id="sbT">Freies Bauen</span><small id="sbS">Alles frei, kein Baugebiet – Aufträge zählen weiter</small></span></label>
 </aside>
 <div class="ui ach" id="ach" role="status" aria-live="polite"><i><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4"/></svg></i><div><small id="achK">Erfolg</small><b id="achT"></b><span id="achD"></span></div><button class="btn pri" id="achGo" hidden>Ausprobieren</button></div>
-<div class="wish" id="wish" hidden><span id="wishT"></span></div>
+<div class="wish" id="wish" hidden><span id="wishT"></span><button id="wishGo">Los</button></div>
 <div class="ui hint" id="hint"></div>
 <div class="ui toast" id="toast" role="status" aria-live="polite"></div>
 <div class="lbl" id="lbl"></div>
@@ -1633,6 +1635,7 @@ function walkRoute(start){
 // Mehrteilige Figuren und Fahrzeuge: jedes Teil ist eine Instanz; Matrix = Verschieben · Gieren (ry) · Nicken um die lokale x-Achse (rx) · Skalieren
 function setMR(a,o,x,y,z,sx,sy,sz,ry,rx){const c=Math.cos(ry),s=Math.sin(ry),cx=Math.cos(rx),sn=Math.sin(rx);
   a[o]=c*sx;a[o+1]=0;a[o+2]=-s*sx;a[o+3]=0;a[o+4]=s*sn*sy;a[o+5]=cx*sy;a[o+6]=c*sn*sy;a[o+7]=0;a[o+8]=s*cx*sz;a[o+9]=-sn*sz;a[o+10]=c*cx*sz;a[o+11]=0;a[o+12]=x;a[o+13]=y;a[o+14]=z;a[o+15]=1}
+function selfLit(mat,k){mat.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*'+k.toFixed(2)+';')};mat.customProgramCacheKey=()=>'self'+k;return mat}   // Figuren und Autos behalten ihre Farbe
 class PartSet{constructor(geo,mat,cap,o={}){this.cap=cap;this.n=0;geo=geo.clone();const ap=new Float32Array(cap*4);for(let k=3;k<ap.length;k+=4)ap[k]=-99;geo.setAttribute('aPop',new THREE.InstancedBufferAttribute(ap,4));   // für popify-Materialien: kein Hüpfen
     this.m=new THREE.InstancedMesh(geo,mat,cap);this.m.frustumCulled=false;this.m.castShadow=!!o.cast;this.m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(cap*3),3);this.m.instanceColor.setUsage(THREE.DynamicDrawUsage);this.m.count=0;scene.add(this.m)}
@@ -1641,7 +1644,7 @@ class PartSet{constructor(geo,mat,cap,o={}){this.cap=cap;this.n=0;geo=geo.clone(
   end(){this.m.count=this.n;this.m.instanceMatrix.needsUpdate=true;this.m.instanceColor.needsUpdate=true}}
 const GCMAX=70,gcars=[];
 // Straßenverkehr nach Vorlage: Kleinwagen, Sportwagen, Taxi, Lieferwagen, Pickup mit Rundumlicht, Lieferroller. Maße in Feldern (1 = 5 m), x = vorn
-const carBodyS=new PartSet(GEO.box,popify(new THREE.MeshStandardMaterial({roughness:.35,metalness:.45,envMapIntensity:1.4,emissive:0x0e0e16}),{bounce:true}),GCMAX*12,{cast:true}),
+const carBodyS=new PartSet(GEO.box,selfLit(new THREE.MeshStandardMaterial({roughness:.35,metalness:.35,envMapIntensity:1.2}),.38),GCMAX*12,{cast:true}),
   carGlowS=new PartSet(GEO.box,new THREE.MeshBasicMaterial(),GCMAX*7),carWheelS=new PartSet(new THREE.CylinderGeometry(.5,.5,1,10),new THREE.MeshStandardMaterial({color:0x111116,roughness:.8}),GCMAX*4);
 const GLAS=[.05,.07,.1],TYRE=[1,1,1],HEAD=[1.7,1.65,1.45],TAIL=[2.6,.1,.08],TAILB=[4,.2,.12],
   CARPAL={hatch:[[.24,.08,.42],[.42,.04,.06],[.04,.12,.36],[.3,.3,.34],[.55,.3,.06]],sport:[[.02,.22,.24],[.32,.02,.2],[.03,.03,.04]],taxi:[[.7,.42,.04]],van:[[.62,.6,.56]],pickup:[[.14,.2,.34]],scoot:[[.36,.05,.12]]};
@@ -1761,7 +1764,7 @@ function updGCars(dt){
   carBodyS.end();carGlowS.end();carWheelS.end()}
 const PMAX=180,peds=[];
 // Passanten nach Vorlage: Beine und Arme schwingen beim Gehen, Kopf, Haare oder Mütze, Jacke oder Mantel, Tasche oder Rucksack, manche mit Neon-Visier. 1,75 m = .35
-const pedS=new PartSet(GEO.box,popify(new THREE.MeshStandardMaterial({roughness:.75,metalness:0,emissive:0x141420}),{bounce:true}),PMAX*18),pedGlowS=new PartSet(GEO.box,new THREE.MeshBasicMaterial(),PMAX*3),
+const pedS=new PartSet(GEO.box,selfLit(new THREE.MeshStandardMaterial({roughness:.75,metalness:0}),.5),PMAX*18),pedGlowS=new PartSet(GEO.box,new THREE.MeshBasicMaterial(),PMAX*3),
   pedUmbS=new PartSet(new THREE.ConeGeometry(1,.45,8),new THREE.MeshBasicMaterial({transparent:true,opacity:.72,depthWrite:false}),PMAX);
 const SKIN=[[.62,.42,.3],[.45,.28,.18],[.3,.18,.11],[.7,.52,.38],[.55,.36,.24]],HAIR=[[.05,.04,.05],[.2,.1,.05],[.35,.1,.3],[.5,.5,.52],[.06,.2,.22]],
   JACKET=[[.3,.16,.45],[.1,.3,.32],[.55,.38,.12],[.6,.22,.08],[.3,.1,.25],[.18,.18,.24],[.25,.42,.36],[.42,.08,.16]],PANTS=[[.1,.09,.13],[.16,.15,.2],[.2,.17,.12],[.08,.1,.14]],VISOR=[[.3,2.6,2.2],[2.6,.3,1.5],[2.6,1.6,.2]];
@@ -2461,7 +2464,7 @@ function progEval(){let ch=false;
 window.progEval=progEval;window.PROG=PROG;
 // Stadtgeflüster: ab und zu äußert ein Passant einen kleinen Wunsch; wer ihn bald erfüllt, sammelt Wünsche (Erfolg „Zuhörerin“)
 const WISH=[['parks','Hier fehlt Grün!'],['signs','Mehr Licht hier!'],['floors','Wir brauchen Wohnungen!'],['roads','Eine Straße wäre gut!']];
-let wish=null,wishT=40;
+let wish=null,wishT=14;
 function wishTick(dt){const el=$('#wish');if(wish){wish.t-=dt;const p=peds[wish.pi];if(!p||wish.t<=0||PROG.sandbox&&false){el.hidden=true;wish=null;wishT=45+Math.random()*30;return}
     if(PROG.cnt[wish.k]>wish.v0&&!wish.ok){wish.ok=true;wish.t=Math.min(wish.t,2.5);PROG.cnt.wishes=(PROG.cnt.wishes||0)+1;el.classList.add('ok');$('#wishT').textContent=tr('Danke!');sfx('up',5);progSave();progEval()}
     const a=walkGraph.get(p.node),b=p.edge?walkGraph.get(p.edge.to):a;if(!a){el.hidden=true;wish=null;return}const x=a.x+(b.x-a.x)*p.t,z=a.z+(b.z-a.z)*p.t,v=new THREE.Vector3(x,D+.5,z).project(camera);
@@ -2470,11 +2473,11 @@ function wishTick(dt){const el=$('#wish');if(wish){wish.t-=dt;const p=peds[wish.
   // ein Passant in der Bildmitte, Wunsch passend zum aktuellen Auftrag
   let best=-1,bd=.5;peds.forEach((p,n)=>{const a=walkGraph.get(p.node);if(!a)return;const v=new THREE.Vector3(a.x,D+.4,a.z).project(camera);const d=Math.hypot(v.x,v.y);if(v.z<1&&d<bd){bd=d;best=n}});
   if(best<0){wishT=8;return}const cur=AUF.find(a=>!PROG.done[a.id]),pref={gruen:'parks',licht:'signs',wohn:'floors',verkehr:'roads'}[cur?.id],w=WISH.find(x=>x[0]===pref)||WISH[(Math.random()*WISH.length)|0];
-  wish={pi:best,k:w[0],v0:PROG.cnt[w[0]],t:14,ok:false};const el2=$('#wish');el2.classList.remove('ok');$('#wishT').textContent=tr(w[1])}
+  wish={pi:best,k:w[0],v0:PROG.cnt[w[0]],t:16,ok:false};const el2=$('#wish');el2.classList.remove('ok');$('#wishT').textContent=tr(w[1]);const wg=$('#wishGo');wg.textContent=tr('Los');wg.onclick=()=>{setTool({parks:'park',signs:'neon',floors:'build',roads:'street'}[w[0]]);sfx('ui')}}
 function suggest(t){document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('suggest',!!t&&b.dataset.t===t&&state.tool!==t))}
 // Oberfläche
 const goalsEl=$('#goals');let gTab='auf';
-function goalsOpen(o){goalsEl.hidden=!o;document.body.classList.toggle('sheet',o);$('#bGoals').setAttribute('aria-expanded',String(o));if(o){PROG.fresh=false;progSave();menuOpen(false);wxOpen(false);progUI();showArea(2.5)}}
+function goalsOpen(o){goalsEl.hidden=!o;document.body.classList.toggle('sheet',o);$('#track').classList.toggle('away',o);$('#bGoals').setAttribute('aria-expanded',String(o));if(o){PROG.fresh=false;progSave();menuOpen(false);wxOpen(false);progUI();showArea(2.5)}}
 $('#bGoals').onclick=e=>{e.stopPropagation();goalsOpen(goalsEl.hidden);sfx('ui')};$('#gClose').onclick=()=>goalsOpen(false);
 $('#track').onclick=()=>goalsOpen(true);$('#track').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();goalsOpen(true)}};
 addEventListener('pointerdown',e=>{if(!goalsEl.hidden&&!goalsEl.contains(e.target)&&!e.target.closest('#bGoals,#track'))goalsOpen(false)});
@@ -2486,14 +2489,14 @@ const LOCKI='<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" r
 function progUI(){
   const open=AUF.filter(a=>!PROG.done[a.id]),nDone=AUF.filter(a=>PROG.done[a.id]).length,nAch=ERF.filter(e=>PROG.ach[e[0]]).length;
   $('#aufL').textContent=tr('Aufträge');$('#erfL').textContent=tr('Erfolge');$('#gClose').setAttribute('aria-label',tr('Schließen'));goalsEl.setAttribute('aria-label',tr('Aufträge und Erfolge'));
-  $('#aufN').textContent=`${nDone}/${AUF.length}`;$('#erfN').textContent=`${nAch}/${ERF.length}`;
+  $('#aufN').textContent=`${nDone}/${AUF.length}`;$('#erfN').textContent=`${nAch}/${ERF.length}`;$('#aufN').title=tr('{n} von {m} erledigt',{n:nDone,m:AUF.length});$('#erfN').title=tr('{n} von {m} erreicht',{n:nAch,m:ERF.length});
   for(const b of goalsEl.querySelectorAll('[data-gt]'))b.setAttribute('aria-selected',String(b.dataset.gt===gTab));
   $('#sandbox').checked=PROG.sandbox;$('#sbT').textContent=tr('Freies Bauen');$('#sbS').textContent=tr('Alles frei, kein Baugebiet – Aufträge zählen weiter');
   const GIFT=`<svg viewBox="0 0 24 24">${IC.gift}</svg>`,card=(a,kind)=>{const v=Math.min(a.v(),a.n);
-    if(kind==='main')return`<div class="card main"><small class="ck">${esc(tr('Aktueller Auftrag'))}</small><div class="ct"><b>${esc(tr(a.t))}</b><span class="pv">${v} / ${a.n}</span></div><p>${esc(tr(a.d,{n:a.n}))}</p><div class="bar"><i style="width:${(v/a.n*100).toFixed(0)}%"></i></div><span class="rw">${GIFT}${esc(tr(a.rw))}</span><button class="trgo cgo" data-tool="${a.tool}">${esc(tr('Los'))}</button></div>`;
+    if(kind==='main')return`<div class="card main"><small class="ck">${esc(tr('Auftrag {n} von {m}',{n:AUF.indexOf(a)+1,m:AUF.length}))}${v/a.n>=.75?' · '+esc(tr('fast geschafft!')):''}</small><div class="ct"><b>${esc(tr(a.t))}</b><span class="pv">${v} / ${a.n}</span></div><p>${esc(tr(a.d,{n:a.n}))}</p><div class="bar"><i style="width:${(v/a.n*100).toFixed(0)}%"></i></div><span class="rw">${GIFT}${esc(tr(a.rw))}</span><button class="trgo cgo" data-tool="${a.tool}">${esc(tr('Los'))}</button></div>`;
     if(kind==='next')return`<div class="card wait"><div class="ct"><b>${esc(tr(a.t))}</b><span class="pv">${v} / ${a.n}</span></div>${v?`<div class="bar"><i style="width:${(v/a.n*100).toFixed(0)}%"></i></div>`:''}<span class="rw">${GIFT}${esc(tr(a.rw))}</span></div>`;
     return`<div class="card done"><div class="ct"><b>${esc(tr(a.t))}</b><span class="pv">✓</span></div><span class="rw">${GIFT}${esc(tr(a.rw))}</span></div>`};
-  const own=`<p class="gown">${esc(tr('Von dir gebaut'))}: ▣ ${PROG.cnt.floors} · ✿ ${PROG.cnt.parks} · ϟ ${PROG.cnt.signs} · ═ ${PROG.cnt.roads}${PROG.cnt.wishes?' · '+esc(tr('{w} Wünsche erfüllt',{w:PROG.cnt.wishes})):''}</p>`;
+  const own=`<p class="gown">${esc(tr('Von dir gebaut: {f} Etagen · {p} Parkfelder · {s} Schilder · {r} Straßen',{f:PROG.cnt.floors,p:PROG.cnt.parks,s:PROG.cnt.signs,r:PROG.cnt.roads}))}${PROG.cnt.wishes?' · '+esc(tr('{w} Wünsche erfüllt',{w:PROG.cnt.wishes})):''}</p>`;
   if(gTab==='auf'){const act=open[0],next=open.slice(1),done=AUF.filter(a=>PROG.done[a.id]);
     $('#gList').innerHTML=own+(act?card(act,'main'):`<div class="card main"><b>${esc(tr('Alle Aufträge erledigt'))}</b></div>`)+`<p class="gnote">${esc(tr('Es zählt nur, was du selbst baust. Fortschritt für spätere Aufträge sammelst du schon jetzt.'))}</p>`+
       (next.length?`<p class="gsec">${esc(tr('Danach'))}</p>`+next.map(a=>card(a,'next')).join(''):'')+(done.length?`<details class="gdone"><summary class="gsec">${esc(tr('Erledigt'))} · ${done.length}</summary>${done.map(a=>card(a,'done')).join('')}</details>`:'')}
