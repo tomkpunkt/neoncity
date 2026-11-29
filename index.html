@@ -421,7 +421,7 @@ const N=20,H=0.62,D=0.14,MAXH=18,GAP=0.035,LS='neonstadt-v2',LS1='neonstadt-v1',
 const DX=[1,0,-1,0],DZ=[0,1,0,-1],TX=[0,1,0,-1],TZ=[-1,0,1,0];
 const DROT=[Math.PI/2,0,-Math.PI/2,Math.PI],QROT=[0,-Math.PI/2,Math.PI,Math.PI/2];
 const wx=i=>i-N/2+0.5,wz=j=>j-N/2+0.5,inb=(i,j)=>i>=0&&j>=0&&i<N&&j<N,ix=(i,j)=>j*N+i;
-const PAL=[{n:'Eis',f:'#6a92b8',g:'#16e6ff'},{n:'Kirsche',f:'#a2577c',g:'#ff2a6d'},{n:'Säure',f:'#678c5a',g:'#8dff3a'},{n:'Gold',f:'#ad8a52',g:'#ffc93a'},{n:'Ultra',f:'#7564ad',g:'#b44dff'},{n:'Rost',f:'#b06244',g:'#ff7a1f'},{n:'Beton',f:'#8d929c',g:'#dff3ff'},{n:'Petrol',f:'#47908a',g:'#2affc6'}];
+const PAL=[{n:'Eis',f:'#6a92b8',g:'#16e6ff'},{n:'Kirsche',f:'#a2577c',g:'#ff2a6d'},{n:'Säure',f:'#678c5a',g:'#8dff3a'},{n:'Gold',f:'#ad8a52',g:'#ffc93a'},{n:'Ultra',f:'#7564ad',g:'#b44dff'},{n:'Rost',f:'#b06244',g:'#ff7a1f'},{n:'Beton',f:'#8d929c',g:'#7fd0ff'},{n:'Petrol',f:'#47908a',g:'#2affc6'}];
 const STY=['Konzern','Megablock','Container','Pagode'];
 const CNN=['Eckig','Schräg','Rund','Hohl'],GRD=[[1,'Straße'],[3,'Platz']];
 const lin=h=>{const c=new THREE.Color(h);return[c.r,c.g,c.b]};
@@ -770,7 +770,7 @@ const matBody=[0,1,2,3].map(s=>popify(new THREE.MeshStandardMaterial({map:tex.fa
 const matDark=popify(new THREE.MeshStandardMaterial({roughness:.55,metalness:.5,envMapIntensity:.6}),{bounce:true});
 const matConc=popify(new THREE.MeshStandardMaterial({roughness:.9,metalness:.05,envMapIntensity:.3}),{bounce:true});
 const matDeck=popify(new THREE.MeshStandardMaterial({map:tex.deck,normalMap:tex.deckN,normalScale:new THREE.Vector2(.8,.8),roughness:.8,metalness:.1,envMapIntensity:.4}),{bounce:true});
-const matAsph=popify(new THREE.MeshStandardMaterial({map:tex.asph,normalMap:tex.asphN,normalScale:new THREE.Vector2(.6,.6),roughnessMap:tex.asphR,roughness:1,metalness:.35,envMapIntensity:1.3}),{bounce:true});
+const matAsph=popify(new THREE.MeshStandardMaterial({map:tex.asph,normalMap:tex.asphN,normalScale:new THREE.Vector2(.6,.6),roughnessMap:tex.asphR,roughness:.62,metalness:.4,envMapIntensity:1.6}),{bounce:true});
 const matGrass=popify(new THREE.MeshStandardMaterial({map:tex.grass,roughness:.95}),{bounce:true});
 const matRoof=popify(new THREE.MeshStandardMaterial({roughness:.5,metalness:.3,flatShading:true}),{bounce:true});
 const matWin=[0,1,2,3].map(s=>popify(new THREE.MeshBasicMaterial({map:tex.win[s]}),{room:1}));
@@ -987,9 +987,9 @@ water.rotation.x=-Math.PI/2;water.material.uniforms.uTime=UT;scene.add(water);
 const waterLow=new THREE.Mesh(waterGeo,new THREE.MeshStandardMaterial({color:0x05060c,roughness:.18,metalness:.85,envMapIntensity:1}));waterLow.rotation.x=-Math.PI/2;scene.add(waterLow);
 // ============================================================ Partikel: Regen, Dampf, Glühwürmchen, Funken
 const rainN=4200,rp=new Float32Array(rainN*6),re=new Float32Array(rainN*2);
-for(let n=0;n<rainN;n++){const x=(Math.random()-.5)*32,y=Math.random()*18,z=(Math.random()-.5)*32;rp.set([x,y,z,x,y,z],n*6);re[n*2+1]=1}
+for(let n=0;n<rainN;n++){const ra=13*Math.sqrt(Math.random()),an=Math.random()*6.2832,x=Math.cos(an)*ra,y=Math.random()*18,z=Math.sin(an)*ra;rp.set([x,y,z,x,y,z],n*6);re[n*2+1]=1}
 const rainG=new THREE.BufferGeometry();rainG.setAttribute('position',new THREE.BufferAttribute(rp,3));rainG.setAttribute('aEnd',new THREE.BufferAttribute(re,1));
-const rainMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uTime:UT,uCol:{value:new THREE.Color(.55,.8,1)},uOp:{value:.16}},
+const rainMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uTime:UT,uCol:{value:new THREE.Color(.55,.8,1)},uOp:{value:.13}},
   vertexShader:`attribute float aEnd;uniform float uTime;varying float vE;void main(){vec3 p=position;float sp=9.+fract(p.x*13.7)*4.;p.y=mod(p.y-uTime*sp,18.)-.4;p.x+=-p.y*.05+aEnd*.025;p.y+=aEnd*.3;vE=aEnd;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
   fragmentShader:`uniform vec3 uCol;uniform float uOp;varying float vE;void main(){gl_FragColor=vec4(uCol,uOp*(1.-vE*.85));}`});
 const rain=new THREE.LineSegments(rainG,rainMat);rain.frustumCulled=false;scene.add(rain);
@@ -1190,7 +1190,7 @@ function segTop(c,i,j,ci,k,x,z,x0,x1,z0,z1,F,Gl,shp,isTop){
   const open=[];
   for(let d=0;d<4;d++){if(!occ(i+DX[d],j+DZ[d],tp))open.push(d);if(same(occ(i+DX[d],j+DZ[d],k),c))continue;
     const[px,pz,fw]=faceSpan(ci,k,d,x,z,x0,x1,z0,z1,shp);if(fw<.05)continue;
-    onFace(B.dark,d,px,pz,0,top+.05,-.02,fw,.1,.04,mul(F,.7),ci);if(st===0)onFace(B.glow,d,px,pz,0,top+.104,-.02,fw,.01,.042,mul(Gl,1.6),ci)}
+    onFace(B.dark,d,px,pz,0,top+.05,-.02,fw,.1,.04,mul(F,.7),ci);if(st===0)onFace(B.glow,d,px,pz,0,top+.104,-.02,fw,.01,.042,mul(Gl,1.15),ci)}
   if(!isTop)return;
   if(c.rt===1)roofGarden(c,i,j,ci,tp,top,rx,rz,w,dz,Gl);else if(c.rt===2)roofRail(c,i,j,ci,tp,top,Gl);
   const pag=!c.rt&&st===3&&!shp.some(s=>s),heli=HELI.has(ci),bbv=c.bb!==undefined?c.bb:(!c.rt&&tp>=4&&r(2)<.2&&(i+j)%2===0&&!pag&&!heli&&open.length>0?1:0),bb=bbv===1;
@@ -1596,7 +1596,8 @@ function updGCars(dt){const MB=gcBody.instanceMatrix.array,MG=gcGlow.instanceMat
     [[.341,.1],[.341,-.1],[-.341,.1],[-.341,-.1]].forEach(([lx,lz],k)=>{const r=P(lx,lz);const brake=k>=2&&p.braking;setM(MG,(n*4+k)*16,r[0],D+.13,r[1],.012,brake?.05:.035,brake?.07:.055,ry)})});
   gcBody.count=gcars.length*2;gcGlow.count=gcars.length*4;gcBody.instanceMatrix.needsUpdate=gcGlow.instanceMatrix.needsUpdate=true}
 const PMAX=180,peds=[];
-const pedBody=new THREE.InstancedMesh(GEO.box,new THREE.MeshLambertMaterial({color:0x1c1c26}),PMAX),pedUmb=new THREE.InstancedMesh(new THREE.ConeGeometry(1,.45,8),new THREE.MeshBasicMaterial(),PMAX);
+const pedBody=new THREE.InstancedMesh(GEO.box,new THREE.MeshLambertMaterial({color:0xffffff}),PMAX),pedUmb=new THREE.InstancedMesh(new THREE.ConeGeometry(1,.45,8),new THREE.MeshBasicMaterial(),PMAX);
+{const CL=[[.32,.3,.34],[.42,.18,.2],[.16,.26,.4],[.4,.36,.28],[.22,.32,.26],[.5,.48,.5]];for(let n=0;n<PMAX;n++)pedBody.setColorAt(n,tc.setRGB(...CL[n%CL.length]))}   // Kleidung
 for(const m of[pedBody,pedUmb]){m.frustumCulled=false;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(m)}
 for(let n=0;n<PMAX;n++)pedUmb.setColorAt(n,tc.setRGB(...mul(PG[n%8],1.25)));
 function rebuildPeds(){
@@ -1755,7 +1756,7 @@ controls.mouseButtons={LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.PAN,RIGHT:THRE
 controls.touches={ONE:THREE.TOUCH.ROTATE,TWO:THREE.TOUCH.DOLLY_ROTATE};
 controls.target.set(0,2.6,0);
 const camAt=(r,phi,th)=>camera.position.set(controls.target.x+r*Math.sin(phi)*Math.sin(th),controls.target.y+r*Math.cos(phi),controls.target.z+r*Math.sin(phi)*Math.cos(th));
-camAt(31,1.1,.78);
+camAt(25,1.06,.78);
 controls.addEventListener('change',()=>{const t=controls.target;t.x=Math.max(-12,Math.min(12,t.x));t.z=Math.max(-12,Math.min(12,t.z));t.y=Math.max(0,Math.min(9,t.y))});
 function onResize(){const w=innerWidth,h=innerHeight,pr=Q?Math.min(devicePixelRatio,1.75):Math.min(devicePixelRatio,1);renderer.setPixelRatio(pr);renderer.setSize(w,h,false);composer.setPixelRatio(pr);composer.setSize(w,h);
   camera.aspect=w/h;camera.updateProjectionMatrix();water.getRenderTarget().setSize(Math.round(w*pr*.5),Math.round(h*pr*.5));fx.uniforms.uRes.value.set(w*pr,h*pr);tiltH.uniforms.uStep.value.set(3.2/w,0);tiltV.uniforms.uStep.value.set(0,3.2/h);US.value=h*pr/(2*Math.tan(camera.fov*Math.PI/360))}
@@ -2210,7 +2211,7 @@ let loaded=false;for(const key of[LS,LS1]){if(loaded)break;try{const s=localStor
 if(!loaded)generate(7);
 setHour(hour);updWxUI();wxLabels();computeAP();applyAP();setQuality(Q,false);setTilt(tiltOn);onResize();introBirth();rebuild();setTool('build',true);updUndo();
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;if(RM)BIRTH.fill(-99);
-if(GS&&!RM){const o={r:46,phi:.55,th:1.6};camAt(o.r,o.phi,o.th);intro=GS.to(o,{r:31,phi:1.1,th:.78,duration:3.2,ease:'power3.out',onUpdate:()=>camAt(o.r,o.phi,o.th),onComplete:()=>intro=null})}
+if(GS&&!RM){const o={r:46,phi:.55,th:1.6};camAt(o.r,o.phi,o.th);intro=GS.to(o,{r:25,phi:1.06,th:.78,duration:3.2,ease:'power3.out',onUpdate:()=>camAt(o.r,o.phi,o.th),onComplete:()=>intro=null})}
 // ============================================================ Hauptschleife
 let last=performance.now(),fpsT=0,fpsN=0,fpsDone=false;const tiltV3=new THREE.Vector3();
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;UT.value=T;fx.uniforms.uTime.value=T;
