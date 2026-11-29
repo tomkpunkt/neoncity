@@ -81,6 +81,32 @@ D, H = 0.14, 0.62
 BAUTEN = "NEON.G.filter(c=>c.m)"
 
 
+def fortschritt(pg):
+    """Aufträge, Baugebiet und Freischaltungen (frischer Spielstand)."""
+    pruefe('Baugebiet 14 × 14 am Anfang', pg.evaluate('[NEON.inArea(2,2),NEON.inArea(3,3),NEON.inArea(16,16),NEON.inArea(17,10)]') == [False, True, True, False])
+    pg.evaluate(LEER + ";NEON.progReset();NEON.setTool('build')")
+    pg.mouse.click(*proj(pg, wxp(1), 0.02, wxp(10)))
+    aussen = pg.evaluate('NEON.G[10*20+1].m')
+    pg.evaluate('NEON.PROG.cnt.floors=29')
+    pg.mouse.click(*proj(pg, wxp(10), 0.02, wxp(10)))
+    pg.wait_for_timeout(300)
+    innen, erledigt = pg.evaluate('NEON.G[10*20+10].m'), pg.evaluate('[!!NEON.PROG.done.wohn,NEON.PROG.styles.includes(0)]')
+    pruefe('Außerhalb des Baugebiets wird nicht gebaut, innen schon', aussen == 0 and innen > 0, f'außen {aussen}, innen {innen}')
+    pruefe('Auftrag „Wohnraum“ erfüllt und Stil „Konzern“ frei', erledigt == [True, True], str(erledigt))
+    pg.click('#bGoals')
+    pg.wait_for_timeout(300)
+    karten = pg.evaluate("document.querySelectorAll('#gList .card').length")
+    pg.click('[data-gt="erf"]')
+    abzeichen = pg.evaluate("[document.querySelectorAll('#gList .badge').length,document.querySelectorAll('#gList .badge.got').length]")
+    pg.screenshot(path=str(OUT / 'auftraege.png'))
+    pg.click('#gClose')
+    pruefe('Panel zeigt Aufträge und Erfolge', karten >= 6 and abzeichen[0] >= 10 and abzeichen[1] >= 1, f'{karten} Aufträge, Abzeichen {abzeichen}')
+
+
+def wxp(i):
+    return i - 9.5
+
+
 def desktop(p):
     browser, pg, meldungen = seite(p, 1400, 860)
     pg.wait_for_timeout(6000)
@@ -89,6 +115,8 @@ def desktop(p):
     pruefe('Startviertel erzeugt', st['floors'] > 100, f"{st['floors']} Etagen")
     pruefe('Autos auf den Straßen', pg.evaluate('NEON.gcars') > 0, f"{pg.evaluate('NEON.gcars')} Autos")
     pg.screenshot(path=str(OUT / 'start.png'))
+    fortschritt(pg)
+    pg.evaluate('NEON.PROG.sandbox=true')   # die übrigen Prüfungen bauen überall und nutzen alles
 
     pg.evaluate(LEER)
     a, b = proj(pg, -1.5, 0, -1.5), proj(pg, 1.5, 0, 1.5)
