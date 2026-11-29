@@ -992,8 +992,8 @@ const rainN=4200,rp=new Float32Array(rainN*6),re=new Float32Array(rainN*2);
 for(let n=0;n<rainN;n++){const ra=13*Math.sqrt(Math.random()),an=Math.random()*6.2832,x=Math.cos(an)*ra,y=Math.random()*18,z=Math.sin(an)*ra;rp.set([x,y,z,x,y,z],n*6);re[n*2+1]=1}
 const rainG=new THREE.BufferGeometry();rainG.setAttribute('position',new THREE.BufferAttribute(rp,3));rainG.setAttribute('aEnd',new THREE.BufferAttribute(re,1));
 const rainMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uTime:UT,uCol:{value:new THREE.Color(.55,.8,1)},uOp:{value:.13}},
-  vertexShader:`attribute float aEnd;uniform float uTime;varying float vE;void main(){vec3 p=position;float sp=9.+fract(p.x*13.7)*4.;p.y=mod(p.y-uTime*sp,18.)-.4;p.x+=-p.y*.05+aEnd*.025;p.y+=aEnd*.3;vE=aEnd;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-  fragmentShader:`uniform vec3 uCol;uniform float uOp;varying float vE;void main(){gl_FragColor=vec4(uCol,uOp*(1.-vE*.85));}`});
+  vertexShader:`attribute float aEnd;uniform float uTime;varying float vE,vF;void main(){vec3 p=position;float sp=9.+fract(p.x*13.7)*4.;p.y=mod(p.y-uTime*sp,18.)-.4;p.x+=-p.y*.05+aEnd*.025;p.y+=aEnd*.3;vE=aEnd;vec4 mv=modelViewMatrix*vec4(p,1.);vF=1.-smoothstep(12.,28.,-mv.z);gl_Position=projectionMatrix*mv;}`,
+  fragmentShader:`uniform vec3 uCol;uniform float uOp;varying float vE,vF;void main(){gl_FragColor=vec4(uCol,uOp*(1.-vE*.85)*vF);}`});
 const rain=new THREE.LineSegments(rainG,rainMat);rain.frustumCulled=false;scene.add(rain);
 const snowN=3600,snP=new Float32Array(snowN*3),snA=new Float32Array(snowN);
 for(let n=0;n<snowN;n++){snP.set([(Math.random()-.5)*32,Math.random()*18,(Math.random()-.5)*32],n*3);snA[n]=Math.random()}
@@ -1148,13 +1148,13 @@ function parkCell(c,i,j,ci){const x=wx(i),z=wz(j),lv=pkFit(c),acc=PARKC[(hash(i,
     corners.forEach(([a,b])=>lantern(a*1.2,b*1.2))}
   AUX.flies.push([x,z])}
 function building(c,i,j,ci,scr){
-  const x=wx(i),z=wz(j),st=c.s,F=PF[c.c],Gl=PG[c.c],winB=B['win'+st],tp=topOf(c.m);
+  const x=wx(i),z=wz(j),st=c.s,F=PF[c.c],Gl=PG[c.c],winB=B['win'+st],tp=topOf(c.m),lm=st===0&&tp>=7;   // lm: Landmarke mit Konturlicht
   for(let k=0;k<tp;k++){if(!hasF(c,k))continue;
     const y0=D+k*H,{nb,x0,x1,z0,z1,shp}=extents(c,i,j,k),v=.9+hash(i,j,k,1)*.2,fc=mul(F,v);
     if(shp.some(s=>s)){for(let q=0;q<4;q++){const[sa,sb]=qScale(q,x0,x1,z0,z1),s=shp[q];B['q'+st+s].add(x,y0,z,sa,H,sb,QROT[q],fc,ci);if(!s)continue;
         const wh=st===0?H*.64:st===1?H*.42:st===2?.2:H*.46,wy=y0+(st===2?H*.46:st===1?H*.33:(H-wh)/2);
         if(s<3&&(k>0||!isWalk(at(i+DX[q],j+DZ[q]))))B[(s===2?'winR':'winC')+st].add(x,wy,z,sa,wh,sb,QROT[q],wcol(st,hash(i,j,k*4+q,9)),ci);
-        if(st===0){const t=s===2?.72:s===1?.765:.66,[mx,mz]=qPoint(q,t,t,sa,sb);B.glow.add(x+mx,y0+H/2,z+mz,.024,H,.024,QROT[q]+Math.PI/4,mul(Gl,1.6),ci)}}}
+        if(lm){const t=s===2?.72:s===1?.765:.66,[mx,mz]=qPoint(q,t,t,sa,sb);B.glow.add(x+mx,y0+H/2,z+mz,.024,H,.024,QROT[q]+Math.PI/4,mul(Gl,1.6),ci)}}}
     else B['body'+st].add(x+(x0+x1)/2,y0+H/2,z+(z0+z1)/2,x1-x0,H,z1-z0,0,fc,ci);
     for(let d=0;d<4;d++){if(nb[d])continue;const[px,pz,fw]=faceSpan(ci,k,d,x,z,x0,x1,z0,z1,shp);if(fw<.12)continue;
       if(scr&&scr.d===d&&k>=scr.L&&k<scr.L+3)continue;
@@ -1170,7 +1170,7 @@ function building(c,i,j,ci,scr){
       else{onFace(winB,d,px,pz,0,y0+H*.47,.005,fw*.5,H*.46,1,wcol(3,hh),ci);
         onFace(B.dark,d,px,pz,0,y0+H-.015,.06,fw+.14,.03,.14,mul(F,.35),ci);onFace(B.glow,d,px,pz,0,y0+H-.03,.132,fw+.14,.01,.01,mul(Gl,1.7),ci);
         if(hash(i,j,k*4+d,6)<.3)for(const s of[-1,1])onFace(B.gsph,d,px,pz,s*(fw/2-.02),y0+H-.11,.11,.07,.09,.07,LANTERN,ci)}}
-    if(st===0)for(let d=0;d<4;d++){const d2=(d+1)%4;if(!nb[d]&&!nb[d2]&&!shp[d]){const ax=d%2===0?d:d2,az=d%2===1?d:d2;B.glow.add(x+(ax===0?x1:x0),y0+H/2,z+(az===1?z1:z0),.024,H,.024,0,mul(Gl,1.6),ci)}}
+    if(lm)for(let d=0;d<4;d++){const d2=(d+1)%4;if(!nb[d]&&!nb[d2]&&!shp[d]){const ax=d%2===0?d:d2,az=d%2===1?d:d2;B.glow.add(x+(ax===0?x1:x0),y0+H/2,z+(az===1?z1:z0),.024,H,.024,0,mul(Gl,1.6),ci)}}
     if(k>0&&!hasF(c,k-1)){   // Überhang: Unterseite mit Licht, frei schwebende Teile bekommen Stützen
       B.glow.add(x+(x0+x1)/2,y0-.004,z+(z0+z1)/2,(x1-x0)*.55,.006,(z1-z0)*.55,0,SOFFIT,ci);
 }
@@ -1197,7 +1197,7 @@ function segTop(c,i,j,ci,k,x,z,x0,x1,z0,z1,F,Gl,shp,isTop){
   const open=[];
   for(let d=0;d<4;d++){if(!occ(i+DX[d],j+DZ[d],tp))open.push(d);if(same(occ(i+DX[d],j+DZ[d],k),c))continue;
     const[px,pz,fw]=faceSpan(ci,k,d,x,z,x0,x1,z0,z1,shp);if(fw<.05)continue;
-    onFace(B.dark,d,px,pz,0,top+.05,-.02,fw,.1,.04,mul(F,.7),ci);if(st===0)onFace(B.glow,d,px,pz,0,top+.104,-.02,fw,.01,.042,mul(Gl,1.15),ci)}
+    onFace(B.dark,d,px,pz,0,top+.05,-.02,fw,.1,.04,mul(F,.7),ci);if(st===0&&topOf(c.m)>=7)onFace(B.glow,d,px,pz,0,top+.104,-.02,fw,.01,.042,mul(Gl,1.15),ci)}
   if(!isTop)return;
   if(c.rt===1)roofGarden(c,i,j,ci,tp,top,rx,rz,w,dz,Gl);else if(c.rt===2)roofRail(c,i,j,ci,tp,top,Gl);
   const pag=!c.rt&&st===3&&!shp.some(s=>s),heli=HELI.has(ci),bbv=c.bb!==undefined?c.bb:(!c.rt&&tp>=4&&r(2)<.2&&(i+j)%2===0&&!pag&&!heli&&open.length>0?1:0),bb=bbv===1;
@@ -1763,7 +1763,7 @@ controls.mouseButtons={LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.PAN,RIGHT:THRE
 controls.touches={ONE:THREE.TOUCH.ROTATE,TWO:THREE.TOUCH.DOLLY_ROTATE};
 controls.target.set(0,2.6,0);
 const camAt=(r,phi,th)=>camera.position.set(controls.target.x+r*Math.sin(phi)*Math.sin(th),controls.target.y+r*Math.cos(phi),controls.target.z+r*Math.sin(phi)*Math.cos(th));
-camAt(22,1.04,.78);
+camAt(20,1.02,.78);
 controls.addEventListener('change',()=>{const t=controls.target;t.x=Math.max(-12,Math.min(12,t.x));t.z=Math.max(-12,Math.min(12,t.z));t.y=Math.max(0,Math.min(9,t.y))});
 function onResize(){const w=innerWidth,h=innerHeight,pr=Q?Math.min(devicePixelRatio,1.75):Math.min(devicePixelRatio,1);renderer.setPixelRatio(pr);renderer.setSize(w,h,false);composer.setPixelRatio(pr);composer.setSize(w,h);
   camera.aspect=w/h;camera.updateProjectionMatrix();water.getRenderTarget().setSize(Math.round(w*pr*.5),Math.round(h*pr*.5));fx.uniforms.uRes.value.set(w*pr,h*pr);tiltH.uniforms.uStep.value.set(3.2/w,0);tiltV.uniforms.uStep.value.set(0,3.2/h);US.value=h*pr/(2*Math.tan(camera.fov*Math.PI/360))}
@@ -2218,7 +2218,7 @@ let loaded=false;for(const key of[LS,LS1]){if(loaded)break;try{const s=localStor
 if(!loaded)generate(7);
 setHour(hour);updWxUI();wxLabels();computeAP();applyAP();setQuality(Q,false);setTilt(tiltOn);onResize();introBirth();rebuild();setTool('build',true);updUndo();
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;if(RM)BIRTH.fill(-99);
-if(GS&&!RM){const o={r:46,phi:.55,th:1.6};camAt(o.r,o.phi,o.th);intro=GS.to(o,{r:22,phi:1.04,th:.78,duration:3.2,ease:'power3.out',onUpdate:()=>camAt(o.r,o.phi,o.th),onComplete:()=>intro=null})}
+if(GS&&!RM){const o={r:46,phi:.55,th:1.6};camAt(o.r,o.phi,o.th);intro=GS.to(o,{r:20,phi:1.02,th:.78,duration:3.2,ease:'power3.out',onUpdate:()=>camAt(o.r,o.phi,o.th),onComplete:()=>intro=null})}
 // ============================================================ Hauptschleife
 let last=performance.now(),fpsT=0,fpsN=0,fpsDone=false;const tiltV3=new THREE.Vector3();
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;UT.value=T;fx.uniforms.uTime.value=T;
