@@ -31,7 +31,9 @@ def load_cars(html):
     if not m:
         sys.exit('CARS nicht gefunden')
     js = ('const HEAD=[1,1,1],TAIL=[1,0,0],TAILB=[1,0,0],GLAS=[0,0,0],TYRE=[0,0,0];'
-          + m.group(0) + 'process.stdout.write(JSON.stringify(CARS))')
+          + m.group(0) + (re.search(r'^const CARSHAPE=.*?;$', src, re.M) or [''])[0]
+          + ';if(typeof CARSHAPE!=="undefined")for(const k in CARSHAPE)if(CARS[k])CARS[k].shape=CARSHAPE[k];'
+          + 'process.stdout.write(JSON.stringify(CARS))')
     return json.loads(subprocess.run(['node', '-e', js], capture_output=True, text=True, check=True).stdout)
 
 
@@ -43,8 +45,27 @@ def parts(K):
     return boxes, wheels
 
 
+def chaikin(p, it=2):
+    for _ in range(it):
+        q = []
+        for i in range(len(p)):
+            a, b = p[i], p[(i + 1) % len(p)]
+            q += [(a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25), (a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75)]
+        p = q
+    return p
+
+
+def lerp(a, t):
+    t = min(1, max(0, t)) * (len(a) - 1); i = min(len(a) - 2, int(t)); return a[i] + (a[i + 1] - a[i]) * (t - i)
+
+
 def render(K):
     boxes, wheels = parts(K)
+    S = K.get('shape')
+    if S:   # Karosse als Profil: Hüllquader für die Normierung ergänzen
+        pts = chaikin(list(zip(S['p'][::2], S['p'][1::2])))
+        xs_, ys_ = [p[0] for p in pts], [p[1] for p in pts]
+        boxes = boxes + [((min(xs_) + max(xs_)) / 2, (min(ys_) + max(ys_)) / 2, 0, max(xs_) - min(xs_), max(ys_) - min(ys_), 2 * S['hw'])]
     xs = [b[0] - b[3] / 2 for b in boxes] + [w[0] - w[2] for w in wheels]
     xe = [b[0] + b[3] / 2 for b in boxes] + [w[0] + w[2] for w in wheels]
     zs = [b[2] - b[5] / 2 for b in boxes] + [w[1] - w[3] / 2 for w in wheels]
@@ -53,6 +74,7 @@ def render(K):
     x0, x1, z0, z1, y0 = min(xs), max(xe), min(zs), max(ze), min(ys)
     L, cx, cz = x1 - x0, (x0 + x1) / 2, (z0 + z1) / 2
     k = PX / L
+    if S: boxes = boxes[:-1]   # Hüllquader nur für die Normierung
     out = {}
     for v, (w, h) in VIEWS.items():
         im = Image.new('L', (w, h), 0)
@@ -80,7 +102,31 @@ def render(K):
                 a, b = P(z + ww / 2, 2 * r), P(z - ww / 2, 0); d.rectangle([a[0], a[1], b[0], b[1]], fill=255)
             else:
                 a, b = P(x - r, z - ww / 2), P(x + r, z + ww / 2); d.rectangle([a[0], a[1], b[0], b[1]], fill=255)
+        if S and v == 'side':
+            d.polygon([P(x, y) for x, y in pts], fill=255)
         out[v] = np.array(im) > 127
+    if S:   # Front und Draufsicht aus dem Seitenraster mit Verjüngung ableiten
+        sd = out['side']; hh = VIEWS['side'][1]
+        for v in ('front', 'top'):
+            w, h = VIEWS[v]; im = Image.fromarray((out[v] * 255).astype(np.uint8)); d = ImageDraw.Draw(im)
+            if v == 'front':
+                for r in range(hh):
+                    c = np.where(sd[r])[0]
+                    if not len(c): continue
+                    y = (hh - r) / k + y0
+                    if y < S['y0'] * .98: continue
+                    mx = max(lerp(S['wx'], ((cc - 240) / k + cx - S['x0']) / (S['x1'] - S['x0'])) for cc in c[::3])
+                    half = S['hw'] * lerp(S['wy'], (y - S['y0']) / (S['y1'] - S['y0'])) * mx * k
+                    d.line([(w / 2 - half, r), (w / 2 + half, r)], fill=255)
+            else:
+                for col in range(sd.shape[1]):
+                    rr = np.where(sd[:, col])[0]
+                    if not len(rr): continue
+                    x = (col - 240) / k + cx
+                    my = max(lerp(S['wy'], ((hh - r) / k + y0 - S['y0']) / (S['y1'] - S['y0'])) for r in rr[::3] if (hh - r) / k + y0 >= S['y0'] * .98) if any((hh - r) / k + y0 >= S['y0'] * .98 for r in rr) else 0
+                    half = S['hw'] * lerp(S['wx'], (x - S['x0']) / (S['x1'] - S['x0'])) * my * k
+                    d.line([(col, h / 2 - half), (col, h / 2 + half)], fill=255)
+            out[v] = np.array(im) > 127
     return out, L
 
 
