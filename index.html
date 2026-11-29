@@ -1174,6 +1174,11 @@ function wcol(st,h){const on=h<(st===0?.74:.62);if(!on)return OFF;const t=(h*7.3
 const CUTS=new Map(),FILLS=[];
 function addCut(ci,k,d,x,z,len){const key=ci*100+k*4+d;let a=CUTS.get(key);if(!a)CUTS.set(key,a=[]);a.push([x,z,len])}
 function concave(c,i,j,k,q){const q1=(q+1)%4;return same(occ(i+DX[q],j+DZ[q],k),c)&&same(occ(i+DX[q1],j+DZ[q1],k),c)&&!occ(i+DX[q]+DX[q1],j+DZ[q]+DZ[q1],k)}
+// Gebäude-ID: zusammenhängende Felder gleichen Stils und gleicher Farbe teilen sich Fassadenmaß, Technikgeschosse und Krone
+const BID=new Int32Array(N*N),CROWN=new Map();
+function prepBID(){BID.fill(-1);for(let n=0;n<N*N;n++){if(BID[n]>=0||!G[n].m)continue;const st=[n];BID[n]=n;while(st.length){const a=st.pop(),i=a%N,j=(a/N)|0;
+    for(let d=0;d<4;d++){const b=at(i+DX[d],j+DZ[d]);if(!b||!same(b,G[a]))continue;const bn=ix(i+DX[d],j+DZ[d]);if(BID[bn]<0){BID[bn]=n;st.push(bn)}}}}}
+const bHash=(ci,t)=>{const a=BID[ci]>=0?BID[ci]:ci;return hash(a%N,(a/N)|0,t,90)};
 function prepFills(){CUTS.clear();FILLS.length=0;for(let j=0;j<N;j++)for(let i=0;i<N;i++){const ci=ix(i,j),c=G[ci];if(!c.m||!c.cn||!c.cn.some(v=>v))continue;const tp=topOf(c.m);
   for(let k=0;k<tp;k++){if(!hasF(c,k))continue;for(let q=0;q<4;q++){if(!c.cn[q]||!concave(c,i,j,k,q))continue;const sh=c.cn[q]===1?1:2,ox=wx(i)+CSX[q]*(.5-GAP),oz=wz(j)+CSZ[q]*(.5-GAP),q1=(q+1)%4,len=sh===1?.25:.5;
     FILLS.push([ci,i,j,k,q,sh,ox,oz]);addCut(ix(i+DX[q],j+DZ[q]),k,q1,ox,oz,len);addCut(ix(i+DX[q1],j+DZ[q1]),k,q,ox,oz,len)}}}}
@@ -1291,13 +1296,19 @@ function building(c,i,j,ci,scr){
         if(s<3&&(k>0||!isWalk(at(i+DX[q],j+DZ[q]))))B[(s===2?'winR':'winC')+st].add(x,wy,z,sa,wh,sb,QROT[q],wcol(st,hash(i,j,k*4+q,9)),ci);
         if(lm){const t=s===2?.72:s===1?.765:.66,[mx,mz]=qPoint(q,t,t,sa,sb);B.glow.add(x+mx,y0+H/2,z+mz,.024,H,.024,QROT[q]+Math.PI/4,mul(Gl,1.6),ci)}}}
     else B['body'+st].add(x+(x0+x1)/2,y0+H/2,z+(z0+z1)/2,x1-x0,H,z1-z0,0,fc,ci);
+    const per=4+((bHash(ci,1)*3)|0),tech=tp>=6&&st<=1&&k>0&&k<tp-1&&(k+1)%per===0,attic=tp>=5&&k===tp-1&&st<=1;   // Technikgeschoss alle 4–6 Etagen, Dachgeschoss mit eigenem Fensterband
+    const wf=.84+bHash(ci,2)*.16,hf=.86+bHash(ci,3)*.18;   // Fensterbreite und -höhe je Gebäude
     for(let d=0;d<4;d++){if(nb[d])continue;const[px,pz,fw]=faceSpan(ci,k,d,x,z,x0,x1,z0,z1,shp);if(fw<.12)continue;
       if(scr&&scr.d===d&&k>=scr.L&&k<scr.L+3)continue;
+      if(k===0){const g0=at(i+DX[d],j+DZ[d]);if(!(isWalk(g0)||isPk(g0)))onFace(B.conc,d,px,pz,0,y0+.035,.014,fw+.024,.07,.034,mul(concCol(F),.72),ci)}   // Sockel zum Boden
+      if(tech&&!(scr&&scr.d===d&&k>=scr.L-1&&k<scr.L+4)){onFace(B.dark,d,px,pz,0,y0+H*.5,.004,fw*.97,H*.56,.02,mul(F,.28),ci);   // Technikgeschoss: Lamellen statt Fenster
+        for(const t of[-1,0,1])onFace(st===1?B.conc:B.dark,d,px,pz,0,y0+H*(.5+t*.17),.016,fw*.95,.014,.03,st===1?concCol(F):mul(F,.55),ci);
+        if(st===0)onFace(B.glow,d,px,pz,0,y0+H*.2,.02,fw*.97,.008,.008,mul(Gl,1.1),ci);continue}
       const hh=hash(i,j,k*4+d,2);
       if(k===0){const g0=at(i+DX[d],j+DZ[d]);if(isWalk(g0)||isPk(g0)){shop(d,px,pz,fw,y0,hh,Gl,ci,i,j);continue}}
       if(k>0&&st<=1)onFace(st===1?B.conc:B.dark,d,px,pz,0,y0+.012,.022,fw,.024,.045,st===1?concCol(F):mul(F,.4),ci);   // Sims
-      if(st===0)onFace(winB,d,px,pz,0,y0+H*.5,.005,fw*.9,H*.64,1,wcol(0,hh),ci);
-      else if(st===1){const two=fw>.5;for(const s of two?[-1,1]:[0]){const ww=two?fw*.3:fw*.6;onFace(winB,d,px,pz,s*fw*.22,y0+H*.54,.005,ww,H*.42,1,wcol(1,hash(i,j,k*8+d*2+(s>0),3)),ci);onFace(B.conc,d,px,pz,s*fw*.22,y0+H*.33-.01,.03,ww+.04,.02,.06,concCol(F),ci)}
+      if(st===0)onFace(winB,d,px,pz,0,y0+H*.5,.005,fw*.9*wf,H*(attic?.74:.64*hf),1,wcol(0,hh),ci);
+      else if(st===1){const two=fw>.5;for(const s of two?[-1,1]:[0]){const ww=(two?fw*.3:fw*.6)*(attic?1.12:wf*1.05);onFace(winB,d,px,pz,s*fw*.22,y0+H*.54,.005,ww,H*.42,1,wcol(1,hash(i,j,k*8+d*2+(s>0),3)),ci);onFace(B.conc,d,px,pz,s*fw*.22,y0+H*.33-.01,.03,ww+.04,.02,.06,concCol(F),ci)}
         if(k>0&&hash(i,j,k*4+d,4)<.2){onFace(B.dark,d,px,pz,0,y0+.04,.07,fw*.78,.022,.14,DARK2,ci);onFace(B.glow,d,px,pz,0,y0+.13,.138,fw*.78,.008,.008,mul(Gl,1.2),ci)}
         else if(two&&hash(i,j,k*4+d,5)<.35)onFace(B.dark,d,px,pz,(hh<.5?-1:1)*fw*.22,y0+.09,.05,.16,.1,.1,DARK,ci)}
       else if(st===2){onFace(winB,d,px,pz,(hh-.5)*Math.max(0,fw-.3)*.8,y0+H*.56,.005,.26,.2,1,wcol(2,hash(i,j,k*4+d,3)),ci);
@@ -1326,29 +1337,39 @@ const HELI=new Map(),HPAD=[2.2,2,1.6];   // Zelle → Ankerzelle (links oben) de
 function prepHeli(){HELI.clear();for(let j=0;j<N-1;j++)for(let i=0;i<N-1;i++){const cs=[ix(i,j),ix(i+1,j),ix(i,j+1),ix(i+1,j+1)],a=G[cs[0]];
     if(!a.m||a.s===3||a.rt)continue;const tp=topOf(a.m);if(tp<6)continue;
     if(cs.every(n=>{const c=G[n];return!HELI.has(n)&&c.m&&!c.rt&&same(c,a)&&topOf(c.m)===tp&&!(c.bb>0)})&&hash(i,j,77)<.75)cs.forEach(n=>HELI.set(n,cs[0]))}}
+// Krone nur auf Konzern-Türmen ab 7 Etagen ohne Dachgarten, Landeplatz, Werbetafel oder Eckform; gleich hohe Nachbarn desselben Gebäudes werden genauso geprüft
+const crownable=(n,ni)=>!!n&&n.m&&n.s===0&&topOf(n.m)>=7&&!n.rt&&!HELI.has(ni)&&!(n.bb>0)&&!(n.cn&&n.cn.some(v=>v));
 function segTop(c,i,j,ci,k,x,z,x0,x1,z0,z1,F,Gl,shp,isTop){
-  const st=c.s,tp=k+1,top=D+tp*H,rx=x+(x0+x1)/2,rz=z+(z0+z1)/2,w=x1-x0,dz=z1-z0,r=n=>hash(i,j,tp*7+n,40);
+  const st=c.s,tp=k+1,top=D+tp*H,rx=x+(x0+x1)/2,rz=z+(z0+z1)/2,w=x1-x0,dz=z1-z0,r=n=>hash(i,j,tp*7+n,40),crown=isTop&&crownable(c,ci)&&!shp.some(s=>s);
   if(shp.some(s=>s))for(let q=0;q<4;q++){const[sa,sb]=qScale(q,x0,x1,z0,z1);B['q'+st+shp[q]].add(x,top,z,sa,.024,sb,QROT[q],mul(F,.4),ci)}
   else B.dark.add(rx,top+.012,rz,w,.024,dz,0,mul(F,.6),ci);
-  const open=[];
-  for(let d=0;d<4;d++){if(!occ(i+DX[d],j+DZ[d],tp))open.push(d);if(same(occ(i+DX[d],j+DZ[d],k),c))continue;
+  const open=[],pag0=isTop&&!c.rt&&st===3&&!shp.some(s=>s);
+  for(let d=0;d<4;d++){if(!occ(i+DX[d],j+DZ[d],tp))open.push(d);if(pag0||same(occ(i+DX[d],j+DZ[d],k),c))continue;   // Pagode: keine Dachkante, das Dach deckt die Kante
     const[px,pz,fw]=faceSpan(ci,k,d,x,z,x0,x1,z0,z1,shp);if(fw<.05)continue;
     onFace(B.dark,d,px,pz,0,top+.05,-.02,fw,.1,.04,mul(F,.7),ci);if(st===0&&topOf(c.m)>=7)onFace(B.glow,d,px,pz,0,top+.104,-.02,fw,.01,.042,mul(Gl,1.15),ci)}
   if(!isTop)return;
-  if(!c.rt&&!shp.some(v=>v))for(let t=0;t<2;t++)if(r(50+t)<.55){const pw=.2+r(52+t)*.3,pd=.2+r(54+t)*.3;B.conc.add(rx+(r(56+t)-.5)*(w-pw-.1),top+.026,rz+(r(58+t)-.5)*(dz-pd-.1),pw,.004,pd,0,r(60+t)<.5?[.05,.05,.06]:[.2,.19,.18],ci)}   // Teerflicken und Kies
+  if(!c.rt&&!crown&&!shp.some(v=>v))for(let t=0;t<2;t++)if(r(50+t)<.55){const pw=.2+r(52+t)*.3,pd=.2+r(54+t)*.3;B.conc.add(rx+(r(56+t)-.5)*(w-pw-.1),top+.026,rz+(r(58+t)-.5)*(dz-pd-.1),pw,.004,pd,0,r(60+t)<.5?[.05,.05,.06]:[.2,.19,.18],ci)}   // Teerflicken und Kies
   if(c.rt===1)roofGarden(c,i,j,ci,tp,top,rx,rz,w,dz,Gl);else if(c.rt===2)roofRail(c,i,j,ci,tp,top,Gl);
-  const pag=!c.rt&&st===3&&!shp.some(s=>s),heli=HELI.has(ci),bbv=c.bb!==undefined?c.bb:(!c.rt&&tp>=4&&r(2)<.2&&(i+j)%2===0&&!pag&&!heli&&open.length>0?1:0),bb=bbv===1;
+  const pag=!c.rt&&st===3&&!shp.some(s=>s),heli=HELI.has(ci),bbv=c.bb!==undefined?c.bb:(!c.rt&&tp>=4&&r(2)<.2&&(i+j)%2===0&&!pag&&!heli&&!crown&&open.length>0?1:0),bb=bbv===1;
   if(bbv===2||bbv===3)wideBillboard(c,i,j,ci,tp,top,bbv,Gl,(r(25)*3)|0);
-  if(pag){B.roof.add(rx,top+.17,rz,1.62,.34,1.62,0,mul(F,.55),ci);B.dark.add(rx,top+.42,rz,.02,.22,.02,0,DARK,ci);B.gsph.add(rx,top+.54,rz,.07,.07,.07,0,mul(Gl,2.4),ci);
-    for(const[a,b]of[[1,1],[1,-1],[-1,1],[-1,-1]])B.gsph.add(rx+a*.55,top+.02,rz+b*.55,.06,.08,.06,0,LANTERN,ci)}
+  if(crown){const sameTop=d=>{const n=occ(i+DX[d],j+DZ[d],k);return same(n,c)&&topOf(n.m)===tp&&crownable(n,ix(i+DX[d],j+DZ[d]))},sb=.13,ch=.44;   // Krone: zurückgesetzter Aufsatz, an gleich hohen Nachbarn durchgehend
+    const cx0=sameTop(2)?x0:x0+sb,cx1=sameTop(0)?x1:x1-sb,cz0=sameTop(3)?z0:z0+sb,cz1=sameTop(1)?z1:z1-sb,cw=cx1-cx0,cd=cz1-cz0;
+    B.body0.add(x+(cx0+cx1)/2,top+ch/2,z+(cz0+cz1)/2,cw,ch,cd,0,mul(F,.92),ci);
+    for(let d=0;d<4;d++){if(sameTop(d))continue;const[px,pz,fw]=facePos(d,x,z,cx0,cx1,cz0,cz1);
+      onFace(B.win0,d,px,pz,0,top+ch*.5,.005,fw*.86,ch*.5,1,mul(CYAN,.9),ci);onFace(B.glow,d,px,pz,0,top+ch-.006,.004,fw+.012,.012,.012,mul(Gl,1.7),ci);onFace(B.glow,d,px,pz,0,top+.034,.004,fw+.012,.01,.01,mul(Gl,1.2),ci)}
+    CROWN.set(ci,ch);
+    if(!sameTop(2)&&!sameTop(3)){const sh=1.1+r(27)*.7;B.dark.add(x+(cx0+cx1)/2,top+ch+sh/2,z+(cz0+cz1)/2,.035,sh,.035,0,DARK,ci);B.glow.add(x+(cx0+cx1)/2,top+ch+.06,z+(cz0+cz1)/2,.16,.02,.16,0,mul(Gl,2),ci);
+      B.blink.add(x+(cx0+cx1)/2,top+ch+sh+.03,z+(cz0+cz1)/2,.05,.05,.05,0,RED,ci);CROWN.set(ci,ch+.02)}}   // Spitze mit Warnlicht
+  if(pag){const up=[0,1,2,3].some(d=>occ(i+DX[d],j+DZ[d],tp)),pw=up?1.06:1.62;B.roof.add(rx,top+.17*pw/1.62+.0,rz,pw,.34*pw/1.62,pw,0,mul(F,.55),ci);B.dark.add(rx,top+.42,rz,.02,.22,.02,0,DARK,ci);B.gsph.add(rx,top+.54,rz,.07,.07,.07,0,mul(Gl,2.4),ci);
+    for(const[a,b]of[[1,1],[1,-1],[-1,1],[-1,-1]])B.gsph.add(rx+a*.55*pw/1.62,top+.02,rz+b*.55*pw/1.62,.06,.08,.06,0,LANTERN,ci)}
   else if(heli){if(HELI.get(ci)===ci){const cx=x+.5,cz=z+.5,y=top+.03;   // nur die Ankerzelle zeichnet die Platte für alle vier Felder
     B.cyl.add(cx,y,cz,1.7,.03,1.7,0,DARK2,ci);B.ring.add(cx,y+.02,cz,1.5,1.5,1.5,0,mul(Gl,2.2),ci);
     for(const sd of[-1,1])B.glow.add(cx+sd*.16,y+.02,cz,.07,.008,.52,0,HPAD,ci);B.glow.add(cx,y+.02,cz,.32,.008,.07,0,HPAD,ci);
     for(const[a,b]of[[1,1],[1,-1],[-1,1],[-1,-1]])B.blink.add(cx+a*.78,y+.03,cz+b*.78,.05,.05,.05,0,RED,ci)}}
-  else if(!c.rt){const nAc=st===0?(tp>=6?1+(r(3)<.5?1:0):1):1+Math.floor(r(3)*2.5);for(let t=0;t<2;t++)if(r(30+t)<.6)B.cyl.add(rx+(r(32+t)-.5)*(w-.2),top+.1,rz+(r(34+t)-.5)*(dz-.2),.07,.18,.07,0,TANK,ci);   // Lüftungsrohre   // hohe Konzerndächer: Klimaanlagenfor(let t=0;t<nAc;t++){const ax=rx+(r(4+t)-.5)*(w-.36),az=rz+(r(8+t)-.5)*(dz-.36),ar=r(12+t)*1.5;B.dark.add(ax,top+.1,az,.24,.16,.2,ar,[.07,.07,.08],ci);B.conc.add(ax,top+.185,az,.22,.012,.18,ar,[.3,.3,.32],ci);B.glow.add(ax+.1*Math.cos(ar),top+.15,az-.1*Math.sin(ar),.022,.022,.022,0,[.3,2.6,.6],ci)}   // Klimagerät mit heller Oberseite und Status-LED
+  else if(!c.rt&&!crown){const nAc=st===0?(tp>=6?1+(r(3)<.5?1:0):1):1+Math.floor(r(3)*2.5);for(let t=0;t<2;t++)if(r(30+t)<.6)B.cyl.add(rx+(r(32+t)-.5)*(w-.2),top+.1,rz+(r(34+t)-.5)*(dz-.2),.07,.18,.07,0,TANK,ci);   // Lüftungsrohre   // hohe Konzerndächer: Klimaanlagenfor(let t=0;t<nAc;t++){const ax=rx+(r(4+t)-.5)*(w-.36),az=rz+(r(8+t)-.5)*(dz-.36),ar=r(12+t)*1.5;B.dark.add(ax,top+.1,az,.24,.16,.2,ar,[.07,.07,.08],ci);B.conc.add(ax,top+.185,az,.22,.012,.18,ar,[.3,.3,.32],ci);B.glow.add(ax+.1*Math.cos(ar),top+.15,az-.1*Math.sin(ar),.022,.022,.022,0,[.3,2.6,.6],ci)}   // Klimagerät mit heller Oberseite und Status-LED
     if((st===1||st===2)&&r(13)<.3){const ox=(r(14)-.5)*.3,oz=(r(15)-.5)*.3;B.dark.add(rx+ox,top+.07,rz+oz,.3,.14,.3,0,DARK2,ci);B.cyl.add(rx+ox,top+.32,rz+oz,.38,.36,.38,0,TANK,ci)}
     if(st===2&&r(16)<.6)B.roof.add(rx+(r(17)-.5)*.3,top+.12,rz+(r(18)-.5)*.3,.45,.2,.45,0,TARP[(r(19)*3)|0],ci)}
-  if(!pag&&!heli&&!c.rt&&((tp>=7&&r(20)<.55)||r(20)<.15)){const ah=.4+r(21)*(tp>=8?1.2:.6),ox=(r(22)<.5?-1:1)*(w/2-.12),oz=(r(23)<.5?-1:1)*(dz/2-.12);B.dark.add(rx+ox,top+ah/2,rz+oz,.02,ah,.02,0,DARK,ci);B.blink.add(rx+ox,top+ah+.02,rz+oz,.045,.045,.045,0,RED,ci)}
+  if(!pag&&!heli&&!crown&&!c.rt&&((tp>=7&&r(20)<.55)||r(20)<.15)){const ah=.4+r(21)*(tp>=8?1.2:.6),ox=(r(22)<.5?-1:1)*(w/2-.12),oz=(r(23)<.5?-1:1)*(dz/2-.12);B.dark.add(rx+ox,top+ah/2,rz+oz,.02,ah,.02,0,DARK,ci);B.blink.add(rx+ox,top+ah+.02,rz+oz,.045,.045,.045,0,RED,ci)}
   if(bb){const d=open.length?open[(r(24)*open.length)|0]:0,[px,pz,fw]=facePos(d,x,z,x0,x1,z0,z1),bw=Math.min(.86,fw-.08),bh=.5,by=top+.2+bh/2,ad=(r(25)*3)|0;
     onFace(B.dark,d,px,pz,0,by,-.3,bw+.04,bh+.04,.03,DARK2,ci);onFace(B['ad'+ad],d,px,pz,0,by,-.283,bw,bh,1,ADC,ci);
     for(const s of[-1,1])onFace(B.dark,d,px,pz,s*bw*.4,top+.12,-.3,.03,.24,.03,DARK,ci);
@@ -1527,7 +1548,7 @@ function overhangs(){portals.clear();const bot=new Map();
     for(;;){const ni=a+DX[out],nj=b+DZ[out];if(!inb(ni,nj)||dist.get(ix(ni,nj)*32+k)!==n+1)break;n++;a=ni;b=nj}
     if(n===1)bracket(i+DX[p],j+DZ[p],k,out,c.s,PF[c.c],PG[c.c],ci);else if(t>=2&&(n-t)%2===0)supportAt(c,i,j,ci,k)}}
 function buildAll(){
-  for(const k in B)B[k].reset();for(const k in AUX)AUX[k].length=0;prepFills();prepHeli();let floors=0,tallest=0;
+  for(const k in B)B[k].reset();for(const k in AUX)AUX[k].length=0;prepBID();CROWN.clear();prepFills();prepHeli();let floors=0,tallest=0;
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){const ci=ix(i,j),c=G[ci];if(!c.g&&!c.m)continue;if(isLand(c))deck(c,i,j,ci);
     if(isRoad(c))roadCell(c,i,j,ci);else if(isPlz(c))plazaCell(c,i,j,ci);else if(isPk(c))parkCell(c,i,j,ci);
     if(c.m){const scr=facadeScreen(c,i,j);building(c,i,j,ci,scr);if(scr)drawScreen(c,i,j,ci,scr);signs(c,i,j,ci,PG[c.c],scr);floors+=pc(c.m);const tp=topOf(c.m);tallest=Math.max(tallest,tp);AUX.lights.push([ci,tp])}}
@@ -1556,7 +1577,7 @@ function rebuildAux(){
   for(const h of holos)aux.remove(h);holos.length=0;
   AUX.holos.forEach(([x,z],n)=>{const g=new THREE.Group();g.position.set(x,D,z);const b=new THREE.Mesh(beamGeo,beamMat);const l=new THREE.LineSegments(holoGeo,holoMats[n%3]);l.position.y=.62;const l2=l.clone();l2.scale.setScalar(.55);g.add(b,l,l2);g.userData={l,l2,ph:n*1.7};aux.add(g);holos.push(g)});
   const top=AUX.lights.filter(a=>a[1]>=8).sort((a,b)=>b[1]-a[1]).slice(0,2);
-  searchers.forEach((s,n)=>{const t=top[n];s.visible=!!t;if(t)s.position.set(wx(t[0]%N),D+t[1]*H+.1,wz((t[0]/N)|0))});
+  searchers.forEach((s,n)=>{const t=top[n];s.visible=!!t;if(t)s.position.set(wx(t[0]%N),D+t[1]*H+.1+(CROWN.get(t[0])||0),wz((t[0]/N)|0))});
 }
 // ============================================================ Verkehr: fliegende Autos, Autos auf der Straße, Fußgänger
 const LDEF=[['x',3,1],['x',3,-1],['x',9,1],['x',9,-1],['x',15,1],['x',15,-1],['z',5,1],['z',5,-1],['z',11,1],['z',11,-1],['z',17,1],['z',17,-1]];

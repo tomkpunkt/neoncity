@@ -2,7 +2,7 @@
 """Messwerte und feste Ansichten für Gebäude und Umgebung.
 
 Lädt die Startstadt wie der Smoke-Test, misst Bauzeit, Instanzen, Draw-Calls und Dreiecke
-und speichert sechs feste Ansichten (Übersicht, schräg, Straße, Dächer, Fassade nah, Tag).
+und speichert sieben feste Ansichten (Übersicht, schräg, Straße, Dächer, Fassade nah, Tag, Spitze).
 Dazu kommen zwei Bildwerte je Ansicht: Detaildichte (mittlere Kantenstärke) und Farbvielfalt
 (belegte Farbtöne mit nennenswertem Anteil). Ergebnis: <ziel>/metriken.json und <ziel>/<ansicht>.png.
 
@@ -19,7 +19,7 @@ ZIEL = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else '/tmp/neon-metriken')
 ZIEL.mkdir(parents=True, exist_ok=True)
 # Ziel x,y,z, Abstand, Polarwinkel, Azimut
 ANSICHTEN = {'1_uebersicht': (0, 2.6, 0, 23.5, 1.07, .78), '2_schraeg': (0, 2, 0, 15, 1.0, 2.2),
-             '3_strasse': None, '4_daecher': (-1, 5, -1, 8, .85, -1.2), '5_fassade': None, '6_tag': (0, 2, 0, 15, 1.0, 2.2)}
+             '3_strasse': None, '4_daecher': (-1, 5, -1, 8, .85, -1.2), '5_fassade': None, '6_tag': (0, 2, 0, 15, 1.0, 2.2), '7_spitze': None}
 
 
 def bildwerte(pfad):
@@ -52,6 +52,7 @@ with sync_playwright() as p:
     if hoch:
         x, z, t, az = hoch
         ANSICHTEN['5_fassade'] = (x, 1.6, z, 6.5, 1.3, az)
+        ANSICHTEN['7_spitze'] = (x, .14 + t * .62, z, 7.5, 1.12, az)   # Krone des höchsten Gebäudes
     calls = {}
     for n, v in ANSICHTEN.items():
         if not v:
