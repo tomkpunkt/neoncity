@@ -562,10 +562,10 @@ const lin=h=>{const c=new THREE.Color(h);return[c.r,c.g,c.b]};
 const PF=PAL.map(p=>{const c=lin(p.f),l=c[0]*.3+c[1]*.59+c[2]*.11;return c.map(v=>(v*.45+l*.55)*.92)}),PG=PAL.map(p=>lin(p.g));
 const mul=(c,k)=>[c[0]*k,c[1]*k,c[2]*k];
 const DARK=[.03,.03,.04],DARK2=[.014,.014,.02],CURB=[.07,.07,.09],TRUNK=[.05,.035,.03],TANK=[.12,.12,.14],RED=[3,.15,.1],LANTERN=[2.4,.55,.2];
-const WATERLINE=[.25,1.2,1.6],LANE=[1.2,.95,.25],PLAZA=[.8,.22,1.1],LAMP_A=[.6,2.2,2.6],LAMP_B=[2.6,.5,1.6],WARMLINE=[2.2,1.4,.6],GLASS=[.55,.9,1],ADC=[1.45,1.45,1.45];
+const WATERLINE=[.25,1.2,1.6],LANE=[.7,.56,.16],PLAZA=[.8,.22,1.1],LAMP_A=[.6,2.2,2.6],LAMP_B=[2.6,.5,1.6],WARMLINE=[2.2,1.4,.6],GLASS=[.55,.9,1],ADC=[1.45,1.45,1.45];
 const LEAF=[[.035,.12,.04],[.05,.15,.045],[.03,.1,.04],[.065,.16,.04]],BARK=[.07,.05,.035],PKGRAVEL=[.3,.27,.22];
 const TARP=[[.05,.15,.35],[.4,.12,.03],[.25,.25,.06]],PARKC=[[.1,.8,.6],[.95,.18,.55],[.38,.95,.15],[.5,.22,1]];
-const SOFFIT=[1.3,.95,.55],DASH=[.75,.8,.85],CENTER=[1.5,1.1,.22],ZEBRA=[.7,.7,.75];
+const SOFFIT=[1.3,.95,.55],DASH=[.55,.58,.62],CENTER=[.72,.56,.14],ZEBRA=[.7,.7,.75];
 const WARM=[1.7,1.05,.45],COOL=[.92,1.12,1.42],PINK=[1.7,.42,1.05],CYAN=[.38,1.4,1.75],TV=[.4,.55,1.5],AMBER=[1.9,.72,.25],OFF=[.03,.035,.05];
 // ============================================================ Zufall (Logik per Hash/Seed, Optik darf Math.random)
 function hash(a,b,c=0,d=0){let h=Math.imul(a|0,374761393)^Math.imul(b|0,668265263)^Math.imul(c|0,1274126177)^Math.imul(d|0,2246822519);h=Math.imul(h^(h>>>15),2246822507);h=Math.imul(h^(h>>>13),3266489909);h^=h>>>16;return(h>>>0)/4294967296}
@@ -1333,6 +1333,7 @@ function segTop(c,i,j,ci,k,x,z,x0,x1,z0,z1,F,Gl,shp,isTop){
     const[px,pz,fw]=faceSpan(ci,k,d,x,z,x0,x1,z0,z1,shp);if(fw<.05)continue;
     onFace(B.dark,d,px,pz,0,top+.05,-.02,fw,.1,.04,mul(F,.7),ci);if(st===0&&topOf(c.m)>=7)onFace(B.glow,d,px,pz,0,top+.104,-.02,fw,.01,.042,mul(Gl,1.15),ci)}
   if(!isTop)return;
+  if(!c.rt&&!shp.some(v=>v))for(let t=0;t<2;t++)if(r(50+t)<.55){const pw=.2+r(52+t)*.3,pd=.2+r(54+t)*.3;B.conc.add(rx+(r(56+t)-.5)*(w-pw-.1),top+.026,rz+(r(58+t)-.5)*(dz-pd-.1),pw,.004,pd,0,r(60+t)<.5?[.05,.05,.06]:[.2,.19,.18],ci)}   // Teerflicken und Kies
   if(c.rt===1)roofGarden(c,i,j,ci,tp,top,rx,rz,w,dz,Gl);else if(c.rt===2)roofRail(c,i,j,ci,tp,top,Gl);
   const pag=!c.rt&&st===3&&!shp.some(s=>s),heli=HELI.has(ci),bbv=c.bb!==undefined?c.bb:(!c.rt&&tp>=4&&r(2)<.2&&(i+j)%2===0&&!pag&&!heli&&open.length>0?1:0),bb=bbv===1;
   if(bbv===2||bbv===3)wideBillboard(c,i,j,ci,tp,top,bbv,Gl,(r(25)*3)|0);
@@ -1566,14 +1567,14 @@ const carTrail=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),new THREE.Me
 for(const m of[carBody,carGlow,carTrail]){m.frustumCulled=false;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(m)}
 const tc=new THREE.Color();
 cars.forEach((c,n)=>{carBody.setColorAt(n*2,tc.setRGB(...c.body));carBody.setColorAt(n*2+1,tc.setRGB(.02,.03,.05));
-  [[3,3,2.8],[3,3,2.8],[3,.12,.08],[3,.12,.08],mul(c.col,1.8)].forEach((col,k)=>carGlow.setColorAt(n*5+k,tc.setRGB(...col)));
+  [[1.5,1.5,1.4],[1.5,1.5,1.4],[2,.1,.06],[2,.1,.06],mul(c.col,1.4)].forEach((col,k)=>carGlow.setColorAt(n*5+k,tc.setRGB(...col)));
   carTrail.setColorAt(n*2,tc.setRGB(.8,.06,.04));carTrail.setColorAt(n*2+1,tc.setRGB(.8,.06,.04))});
 function updCars(dt){const MB=carBody.instanceMatrix.array,MG=carGlow.instanceMatrix.array,MT=carTrail.instanceMatrix.array;
   cars.forEach((c,n)=>{const L=lanes[c.li];c.t+=c.sp*dt*L.dir;if(c.t>20)c.t=-20;if(c.t<-20)c.t=20;c.y+=(L.y-c.y)*Math.min(1,dt*1.2);
     const px=L.ax==='x'?c.t:L.pos,pz=L.ax==='x'?L.pos:c.t,ry=L.ax==='x'?(L.dir>0?0:Math.PI):(L.dir>0?-Math.PI/2:Math.PI/2),cs=Math.cos(ry),sn=Math.sin(ry),y=c.y+Math.sin(T*2+c.ph)*.02;
     const P=(lx,lz)=>[px+cs*lx+sn*lz,pz-sn*lx+cs*lz];
     let p=P(0,0);setM(MB,n*32,p[0],y,p[1],.88,.16,.38,ry);p=P(-.08,0);setM(MB,n*32+16,p[0],y+.13,p[1],.44,.12,.32,ry);
-    [[.44,.13,0,.02,.05,.07],[.44,-.13,0,.02,.05,.07],[-.44,.13,0,.02,.05,.07],[-.44,-.13,0,.02,.05,.07],[0,0,-.085,.7,.01,.26]].forEach(([lx,lz,ly,sx,sy,sz],k)=>{const q=P(lx,lz);setM(MG,(n*5+k)*16,q[0],y+ly,q[1],sx,sy,sz,ry)});
+    [[.44,.12,0,.012,.03,.05],[.44,-.12,0,.012,.03,.05],[-.44,.12,0,.012,.03,.05],[-.44,-.12,0,.012,.03,.05],[0,0,-.085,.7,.01,.26]].forEach(([lx,lz,ly,sx,sy,sz],k)=>{const q=P(lx,lz);setM(MG,(n*5+k)*16,q[0],y+ly,q[1],sx,sy,sz,ry)});
     for(const[k,lz]of[[0,.13],[1,-.13]]){const q=P(-.44-.6,lz);setM(MT,(n*2+k)*16,q[0],y,q[1],1.2,.022,1,ry)}});
   carBody.instanceMatrix.needsUpdate=carGlow.instanceMatrix.needsUpdate=carTrail.instanceMatrix.needsUpdate=true}
 // Vier Gehwegecken je Feld. Querungen liegen genau auf den gemalten Streifen.
@@ -1873,15 +1874,15 @@ composer.addPass(fx);
 function setTilt(on){tiltOn=on;tiltH.enabled=tiltV.enabled=on;fx.uniforms.uSat.value=on?1.16:1;try{localStorage.setItem(LST,on?'1':'0')}catch(e){}const b=document.getElementById('bTilt');if(b)b.setAttribute('aria-pressed',String(on));const l=document.getElementById('tLbl');if(l)l.textContent=tr(on?'An':'Aus')}
 // ============================================================ Tageszeit und Wetter
 // Stützpunkte über den Tag; dazwischen wird weich überblendet. day = Tageslicht 0…1, ei = Umgebungslicht, ex = Belichtung.
-const NIGHT={top:'#04020c',mid:'#170a2e',hor:'#561a5c',fog:'#170b26',fd:.019,hs:'#4c4478',hg:'#10303a',hi:.85,mc:'#9cb2e6',mi:.85,bl:.9,ba:'#ff2a8a',bb:'#1ad8ff',bs:.8,wt:'#04050b',st:1,rain:'#8ccaff',day:0,ei:.7,ex:1.15};
+const NIGHT={top:'#04020c',mid:'#170a2e',hor:'#561a5c',fog:'#170b26',fd:.019,hs:'#4c4478',hg:'#10303a',hi:.85,mc:'#9cb2e6',mi:.85,bl:.9,ba:'#ff2a8a',bb:'#1ad8ff',bs:.8,wt:'#05161c',st:1,rain:'#8ccaff',day:0,ei:.7,ex:1.15};
 const DAYK=[
   [0,NIGHT],
   [4.75,{...NIGHT,mid:'#120a2a',hor:'#3a1850',mi:.7}],
-  [6.25,{top:'#0e1640',mid:'#3c2c6c',hor:'#e0686a',fog:'#2c2244',fd:.017,hs:'#7a6ab8',hg:'#1e2232',hi:1.0,mc:'#ffa880',mi:.3,bl:.8,ba:'#ff3a8a',bb:'#3ac8ff',bs:.6,wt:'#090a16',st:.35,rain:'#b8a8f0',day:.15,ei:.7,ex:1.12}],
+  [6.25,{top:'#0e1640',mid:'#3c2c6c',hor:'#e0686a',fog:'#2c2244',fd:.017,hs:'#7a6ab8',hg:'#1e2232',hi:1.0,mc:'#ffa880',mi:.3,bl:.8,ba:'#ff3a8a',bb:'#3ac8ff',bs:.6,wt:'#0a1820',st:.35,rain:'#b8a8f0',day:.15,ei:.7,ex:1.12}],
   [7.5,{top:'#2a4a86',mid:'#8a7aa8',hor:'#ffb07a',fog:'#7a6a7c',fd:.014,hs:'#c8b8e0',hg:'#3a3036',hi:1.35,mc:'#ffb480',mi:2.0,bl:.5,ba:'#ff4a7a',bb:'#4ab8ff',bs:.3,wt:'#141a28',st:0,rain:'#c8c0e0',day:.65,ei:.85,ex:1.05}],
   [10,{top:'#3a6698',mid:'#88a6c4',hor:'#d6cfc4',fog:'#8a98a8',fd:.012,hs:'#d4dcec',hg:'#4a4840',hi:1.6,mc:'#fff2dc',mi:2.7,bl:.3,ba:'#ff4a8a',bb:'#3ad8ff',bs:.14,wt:'#1c2634',st:0,rain:'#b8c8d8',day:1,ei:1,ex:1}],
   [16,{top:'#3a6292',mid:'#8aa2bc',hor:'#dcc8b2',fog:'#8c94a0',fd:.012,hs:'#dcd8e4',hg:'#4c463c',hi:1.55,mc:'#ffe6c4',mi:2.5,bl:.32,ba:'#ff4a8a',bb:'#3ad8ff',bs:.16,wt:'#1c2432',st:0,rain:'#b8c8d8',day:1,ei:1,ex:1}],
-  [18.5,{top:'#0d1640',mid:'#4a2a6e',hor:'#ff7a59',fog:'#3a2346',fd:.016,hs:'#a890e8',hg:'#3a2430',hi:1.35,mc:'#ffa070',mi:2.1,bl:.7,ba:'#ff5a7a',bb:'#5ab8ff',bs:.32,wt:'#0b0a18',st:.2,rain:'#c8b0ff',day:.55,ei:.8,ex:1.08}],
+  [18.5,{top:'#0d1640',mid:'#4a2a6e',hor:'#ff7a59',fog:'#3a2346',fd:.016,hs:'#a890e8',hg:'#3a2430',hi:1.35,mc:'#ffa070',mi:2.1,bl:.7,ba:'#ff5a7a',bb:'#5ab8ff',bs:.32,wt:'#0c1a22',st:.2,rain:'#c8b0ff',day:.55,ei:.8,ex:1.08}],
   [19.75,{top:'#080c2c',mid:'#2a1a52',hor:'#9a3a6a',fog:'#22163a',fd:.018,hs:'#6a58b0',hg:'#18263a',hi:.95,mc:'#b0a8e0',mi:.35,bl:.85,ba:'#ff2a8a',bb:'#1ad8ff',bs:.7,wt:'#06060f',st:.6,rain:'#a0b8ff',day:.08,ei:.7,ex:1.14}],
   [21.25,NIGHT],[24,NIGHT]];
 const AP={};const COLK=['top','mid','hor','fog','hs','hg','mc','ba','bb','wt','rain'],NUMK=['fd','hi','mi','bl','bs','st','day','ei','ex'];
