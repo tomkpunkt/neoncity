@@ -1653,7 +1653,7 @@ const carConeS=new PartSet(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),new 
 const carBodyS=new PartSet(GEO.box,selfLit(new THREE.MeshStandardMaterial({roughness:.35,metalness:.35,envMapIntensity:1.2}),.38),GCMAX*12,{cast:true}),
   carGlowS=new PartSet(GEO.box,new THREE.MeshBasicMaterial(),GCMAX*7),carWheelS=new PartSet(new THREE.CylinderGeometry(.5,.5,1,10),new THREE.MeshStandardMaterial({color:0x111116,roughness:.8}),GCMAX*6);
 const GLAS=[.05,.07,.1],TYRE=[1,1,1],HEAD=[1.05,1,.9],TAIL=[2.6,.1,.08],TAILB=[4,.2,.12],
-  CARPAL={hatch:[[.1,.05,.19],[.03,.16,.17],[.58,.28,.03],[.11,.16,.27],[.22,.1,.3]],sport:[[.02,.22,.24],[.32,.02,.2],[.03,.03,.04]],taxi:[[.7,.42,.04]],sweep:[[.62,.6,.55]],van:[[.62,.6,.56]],pickup:[[.14,.2,.34]],scoot:[[.36,.05,.12]]};
+  CARPAL={hatch:[[.1,.05,.19],[.03,.16,.17],[.58,.28,.03],[.11,.16,.27],[.22,.1,.3]],sport:[[.02,.22,.24],[.32,.02,.2],[.03,.03,.04]],taxi:[[.7,.42,.04]],sweep:[[.62,.6,.55]],van:[[.4,.39,.36],[.3,.33,.36],[.42,.36,.28]],pickup:[[.14,.2,.34]],scoot:[[.36,.05,.12]]};
 // Teile je Typ: [x,y,z, sx,sy,sz, Farbe] – Farbe 'b' Lack, 'g' Glas, 'a' Akzent, sonst RGB; Glühteile: [x,y,z,sx,sy,sz,Farbe,Art]
 const CARS={
   hatch:{L:.68,wr:.055,wx:.22,wz:.145,ww:.05,body:[[0,.12,0,.68,.12,.28,'b'],[-.05,.24,0,.42,.12,.26,'b'],[-.04,.245,0,.4,.07,.266,'g'],[.2,.22,0,.02,.06,.24,'g'],[0,.07,0,.6,.03,.24,[.03,.03,.04]]],
@@ -1857,7 +1857,7 @@ c.rgb*=mix(1.,ao,uAmt*(1.-smoothstep(.45,1.4,lum)));gl_FragColor=c;}`});
 aoMix.uniforms.tAO.value=gtao.pdRenderTarget.texture;   // ShaderPass klont Uniforms – die echte AO-Textur erst hier setzen
 composer.addPass(gtao);composer.addPass(aoMix);
 const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.85,.4,.95);composer.addPass(bloom);composer.addPass(new OutputPass());
-const tiltShader=()=>({uniforms:{tDiffuse:{value:null},uStep:{value:new THREE.Vector2()},uR:{value:.5},uBand:{value:.09},uAmt:{value:1}},
+const tiltShader=()=>({uniforms:{tDiffuse:{value:null},uStep:{value:new THREE.Vector2()},uR:{value:.5},uBand:{value:.13},uAmt:{value:1}},
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`uniform sampler2D tDiffuse;uniform vec2 uStep;uniform float uR,uBand,uAmt;varying vec2 vUv;
 void main(){float b=smoothstep(uBand,uBand+.42,abs(vUv.y-uR))*uAmt;vec4 c=texture2D(tDiffuse,vUv);
@@ -1877,7 +1877,7 @@ composer.addPass(fx);
 function setTilt(on){tiltOn=on;tiltH.enabled=tiltV.enabled=on;fx.uniforms.uSat.value=on?1.16:1;try{localStorage.setItem(LST,on?'1':'0')}catch(e){}const b=document.getElementById('bTilt');if(b)b.setAttribute('aria-pressed',String(on));const l=document.getElementById('tLbl');if(l)l.textContent=tr(on?'An':'Aus')}
 // ============================================================ Tageszeit und Wetter
 // Stützpunkte über den Tag; dazwischen wird weich überblendet. day = Tageslicht 0…1, ei = Umgebungslicht, ex = Belichtung.
-const NIGHT={top:'#04020c',mid:'#170a2e',hor:'#561a5c',fog:'#170b26',fd:.019,hs:'#4c4478',hg:'#10303a',hi:.85,mc:'#9cb2e6',mi:.85,bl:.9,ba:'#ff2a8a',bb:'#1ad8ff',bs:.8,wt:'#0c2c36',st:1,rain:'#8ccaff',day:0,ei:.7,ex:1.15};
+const NIGHT={top:'#04020c',mid:'#170a2e',hor:'#561a5c',fog:'#1c0e2e',fd:.022,hs:'#4c4478',hg:'#10303a',hi:.85,mc:'#9cb2e6',mi:.85,bl:.9,ba:'#ff2a8a',bb:'#1ad8ff',bs:.8,wt:'#0c2c36',st:1,rain:'#8ccaff',day:0,ei:.7,ex:1.15};
 const DAYK=[
   [0,NIGHT],
   [4.75,{...NIGHT,mid:'#120a2a',hor:'#3a1850',mi:.7}],
@@ -1953,7 +1953,7 @@ controls.mouseButtons={LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.PAN,RIGHT:THRE
 controls.touches={ONE:THREE.TOUCH.ROTATE,TWO:THREE.TOUCH.DOLLY_ROTATE};
 controls.target.set(0,2.6,0);
 const camAt=(r,phi,th)=>camera.position.set(controls.target.x+r*Math.sin(phi)*Math.sin(th),controls.target.y+r*Math.cos(phi),controls.target.z+r*Math.sin(phi)*Math.cos(th));
-camAt(22,1.04,.78);
+camAt(23.5,1.07,.78);
 controls.addEventListener('change',()=>{const t=controls.target;t.x=Math.max(-12,Math.min(12,t.x));t.z=Math.max(-12,Math.min(12,t.z));t.y=Math.max(0,Math.min(9,t.y))});
 function onResize(){const w=innerWidth,h=innerHeight,pr=Q?Math.min(devicePixelRatio,1.75):Math.min(devicePixelRatio,1);renderer.setPixelRatio(pr);renderer.setSize(w,h,false);composer.setPixelRatio(pr);composer.setSize(w,h);
   camera.aspect=w/h;camera.updateProjectionMatrix();water.getRenderTarget().setSize(Math.round(w*pr*.5),Math.round(h*pr*.5));fx.uniforms.uRes.value.set(w*pr,h*pr);tiltH.uniforms.uStep.value.set(3.2/w,0);tiltV.uniforms.uStep.value.set(0,3.2/h);US.value=h*pr/(2*Math.tan(camera.fov*Math.PI/360))}
@@ -2524,7 +2524,7 @@ let loaded=false;for(const key of[LS,LS1]){if(loaded)break;try{const s=localStor
 if(!loaded)generate(7);
 setHour(hour);updWxUI();wxLabels();computeAP();applyAP();setQuality(Q,false);setTilt(tiltOn);onResize();introBirth();rebuild();progReset();progUI();setTool('build',true);updUndo();
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;if(RM)BIRTH.fill(-99);
-if(GS&&!RM){const o={r:46,phi:.55,th:1.6};camAt(o.r,o.phi,o.th);intro=GS.to(o,{r:22,phi:1.04,th:.78,duration:3.2,ease:'power3.out',onUpdate:()=>camAt(o.r,o.phi,o.th),onComplete:()=>intro=null})}
+if(GS&&!RM){const o={r:46,phi:.55,th:1.6};camAt(o.r,o.phi,o.th);intro=GS.to(o,{r:23.5,phi:1.07,th:.78,duration:3.2,ease:'power3.out',onUpdate:()=>camAt(o.r,o.phi,o.th),onComplete:()=>intro=null})}
 // ============================================================ Hauptschleife
 let last=performance.now(),fpsT=0,fpsN=0,fpsDone=false;const tiltV3=new THREE.Vector3();
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;UT.value=T;fx.uniforms.uTime.value=T;
