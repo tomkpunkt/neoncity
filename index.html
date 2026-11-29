@@ -153,6 +153,9 @@ body.photo .exitphoto{display:grid;opacity:.55}
 .card.main .bar{height:7px}
 .card .ck{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#ff8fb3}
 .gnote{margin:0 2px;font-size:12px;color:var(--mut)}
+.gown{margin:0 2px 2px;font-size:12.5px;color:#bff7ff}
+.badge .bn{display:block;font-size:11px;color:var(--mut);margin-top:2px;font-variant-numeric:tabular-nums}
+.badge em{height:4px}
 .gdone summary{cursor:pointer;list-style:none;margin-bottom:6px}
 .gdone summary::-webkit-details-marker{display:none}
 .gdone{display:grid;gap:8px}
@@ -188,9 +191,13 @@ body.idle .ach.show{opacity:1;pointer-events:auto}
 .ach small{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#ffb3cb}
 .ach b{display:block;font-size:17px;color:#fff}
 .ach span{display:block;font-size:13px;color:var(--mut)}
+.wish{position:fixed;z-index:3;pointer-events:none;transform:translate(-50%,-100%);padding:6px 11px;border-radius:12px 12px 12px 3px;background:var(--pan2);border:1px solid rgba(22,230,255,.6);color:#dffcff;font-size:13px;font-weight:600;white-space:nowrap;box-shadow:0 0 16px rgba(22,230,255,.35)}
+.wish[hidden]{display:none}
+.wish.ok{border-color:var(--mag);color:#ffd1e0;box-shadow:0 0 18px rgba(255,42,109,.5)}
+body.photo .wish,body.idle .wish{display:none}
 .st.locked{opacity:.55;border-style:dashed}
 .st.locked::after{content:'';display:inline-block;width:9px;height:9px;margin-left:6px;border:1.6px solid currentColor;border-radius:2px;border-top-width:3px;vertical-align:-1px}
-@media (max-width:760px){.goals{left:0;right:0;bottom:0;top:auto;width:auto;max-height:64dvh;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)}body.sheet .dock{opacity:0;pointer-events:none}.badges{grid-template-columns:1fr}.track{max-width:calc(100vw - 28px)}.ach{top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 130px)}}
+@media (max-width:760px){.track{position:fixed;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 154px);max-width:none;width:auto;margin:0;padding:6px 10px}.track b{font-size:14px}.track i{flex:1}.toast{top:calc(max(12px,env(safe-area-inset-top)) + 206px)!important}.goals{left:0;right:0;bottom:0;top:auto;width:auto;max-height:64dvh;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)}body.sheet .dock{opacity:0;pointer-events:none}.badges{grid-template-columns:1fr}.track{max-width:calc(100vw - 28px)}.ach{top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 130px)}}
 @media (prefers-reduced-motion:reduce){.toast,.ui,.load{transition:none}}
 </style>
 <script>
@@ -396,7 +403,10 @@ const english={
   "Baugebiet": "Build zone",
   "Ausprobieren": "Try it","Aktueller Auftrag": "Current contract","Danach": "Up next","Auftrag": "Contract",
   "Es zählt nur, was du selbst baust. Fortschritt für spätere Aufträge sammelst du schon jetzt.": "Only what you build yourself counts. Progress for later contracts is already collected.",
-  "Ziehe selbst ein Gebäude auf {n} Etagen": "Raise a building to {n} floors yourself"
+  "Ziehe selbst ein Gebäude auf {n} Etagen": "Raise a building to {n} floors yourself",
+  "Von dir gebaut: {f} Etagen · {p} Parkfelder · {s} Schilder · {r} Straßen": "Built by you: {f} floors · {p} park tiles · {s} signs · {r} roads",
+  "{w} Wünsche erfüllt": "{w} wishes granted","Hier fehlt Grün!": "This place needs green!","Mehr Licht hier!": "More light here!","Wir brauchen Wohnungen!": "We need homes!","Eine Straße wäre gut!": "A road would be nice!","Danke!": "Thanks!",
+  "Zuhörerin": "Good listener","Erfülle 5 Wünsche aus dem Stadtgeflüster": "Grant 5 wishes from the city whispers"
 };
 const languageKey='neonstadt-language';
 let language=/^de(?:-|$)/i.test(navigator.language)?'de':'en';
@@ -484,6 +494,7 @@ window.addEventListener('error',e=>{
   <label class="gfoot"><input type="checkbox" id="sandbox"><span><span id="sbT">Freies Bauen</span><small id="sbS">Alles frei, kein Baugebiet – Aufträge zählen weiter</small></span></label>
 </aside>
 <div class="ui ach" id="ach" role="status" aria-live="polite"><i><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4"/></svg></i><div><small id="achK">Erfolg</small><b id="achT"></b><span id="achD"></span></div><button class="btn pri" id="achGo" hidden>Ausprobieren</button></div>
+<div class="wish" id="wish" hidden><span id="wishT"></span></div>
 <div class="ui hint" id="hint"></div>
 <div class="ui toast" id="toast" role="status" aria-live="polite"></div>
 <div class="lbl" id="lbl"></div>
@@ -1624,18 +1635,18 @@ const GCMAX=70,gcars=[];
 const carBodyS=new PartSet(GEO.box,popify(new THREE.MeshStandardMaterial({roughness:.35,metalness:.45,envMapIntensity:1.4,emissive:0x0e0e16}),{bounce:true}),GCMAX*12,{cast:true}),
   carGlowS=new PartSet(GEO.box,new THREE.MeshBasicMaterial(),GCMAX*7),carWheelS=new PartSet(new THREE.CylinderGeometry(.5,.5,1,10),new THREE.MeshStandardMaterial({color:0x111116,roughness:.8}),GCMAX*4);
 const GLAS=[.05,.07,.1],TYRE=[1,1,1],HEAD=[3,2.9,2.5],TAIL=[2.6,.1,.08],TAILB=[4,.2,.12],
-  CARPAL={hatch:[[.2,.1,.32],[.32,.05,.06],[.05,.1,.25],[.3,.3,.33],[.6,.58,.55]],sport:[[.03,.18,.2],[.25,.03,.15],[.02,.02,.03]],taxi:[[.62,.38,.05]],van:[[.6,.58,.55]],pickup:[[.16,.2,.3]],scoot:[[.3,.06,.1]]};
+  CARPAL={hatch:[[.24,.08,.42],[.42,.04,.06],[.04,.12,.36],[.3,.3,.34],[.55,.3,.06]],sport:[[.02,.22,.24],[.32,.02,.2],[.03,.03,.04]],taxi:[[.7,.42,.04]],van:[[.62,.6,.56]],pickup:[[.14,.2,.34]],scoot:[[.36,.05,.12]]};
 // Teile je Typ: [x,y,z, sx,sy,sz, Farbe] – Farbe 'b' Lack, 'g' Glas, 'a' Akzent, sonst RGB; Glühteile: [x,y,z,sx,sy,sz,Farbe,Art]
 const CARS={
-  hatch:{L:.68,wr:.05,wx:.22,wz:.13,body:[[0,.1,0,.68,.12,.3,'b'],[-.05,.22,0,.42,.12,.27,'b'],[-.04,.225,0,.4,.07,.276,'g'],[.2,.2,0,.02,.06,.25,'g']],
+  hatch:{L:.68,wr:.055,wx:.22,wz:.145,ww:.05,body:[[0,.12,0,.68,.12,.28,'b'],[-.05,.24,0,.42,.12,.26,'b'],[-.04,.245,0,.4,.07,.266,'g'],[.2,.22,0,.02,.06,.24,'g'],[0,.07,0,.6,.03,.24,[.03,.03,.04]]],
     glow:[[.341,.11,.09,.012,.035,.06,HEAD],[.341,.11,-.09,.012,.035,.06,HEAD],[-.341,.12,.1,.012,.035,.05,TAIL,'t'],[-.341,.12,-.1,.012,.035,.05,TAIL,'t']]},
-  sport:{L:.74,wr:.048,wx:.24,wz:.135,body:[[0,.085,0,.74,.09,.32,'b'],[-.06,.165,0,.34,.08,.26,'b'],[-.06,.17,0,.32,.05,.266,'g'],[.12,.15,0,.12,.04,.24,'g'],[-.34,.15,0,.06,.02,.3,'b']],
+  sport:{L:.74,wr:.048,wx:.24,wz:.15,ww:.05,body:[[0,.085,0,.74,.09,.32,'b'],[-.06,.165,0,.34,.08,.26,'b'],[-.06,.17,0,.32,.05,.266,'g'],[.12,.15,0,.12,.04,.24,'g'],[-.34,.15,0,.06,.02,.3,'b']],
     glow:[[.371,.09,.1,.012,.015,.08,[.4,2.6,3],0],[.371,.09,-.1,.012,.015,.08,[.4,2.6,3],0],[-.371,.1,0,.012,.02,.26,TAIL,'t']]},
-  taxi:{L:.68,wr:.05,wx:.22,wz:.13,body:[[0,.1,0,.68,.12,.3,'b'],[-.05,.22,0,.42,.12,.27,'b'],[-.04,.225,0,.4,.07,.276,'g'],[.2,.2,0,.02,.06,.25,'g'],[0,.13,0,.69,.03,.305,[.05,.05,.05]]],
-    glow:[[-.05,.3,0,.1,.04,.07,[3,2.6,1.6]],[.341,.11,.09,.012,.035,.06,HEAD],[.341,.11,-.09,.012,.035,.06,HEAD],[-.341,.12,.1,.012,.035,.05,TAIL,'t'],[-.341,.12,-.1,.012,.035,.05,TAIL,'t']]},
-  van:{L:.8,wr:.055,wx:.26,wz:.145,body:[[0,.22,0,.8,.34,.34,'b'],[.31,.3,0,.18,.12,.346,'g'],[-.12,.2,0,.52,.14,.346,[.5,.08,.06]]],
+  taxi:{L:.68,wr:.055,wx:.22,wz:.145,ww:.05,body:[[0,.12,0,.68,.12,.28,'b'],[-.05,.24,0,.42,.12,.26,'b'],[-.04,.245,0,.4,.07,.266,'g'],[.2,.22,0,.02,.06,.24,'g'],[0,.15,0,.69,.03,.285,[.05,.05,.05]],[0,.07,0,.6,.03,.24,[.03,.03,.04]]],
+    glow:[[-.05,.32,0,.1,.04,.07,[3,2.6,1.6]],[.341,.11,.09,.012,.035,.06,HEAD],[.341,.11,-.09,.012,.035,.06,HEAD],[-.341,.12,.1,.012,.035,.05,TAIL,'t'],[-.341,.12,-.1,.012,.035,.05,TAIL,'t']]},
+  van:{L:.8,wr:.055,wx:.26,wz:.16,ww:.05,body:[[0,.22,0,.8,.34,.34,'b'],[.31,.3,0,.18,.12,.346,'g'],[-.12,.2,0,.52,.14,.346,[.5,.08,.06]]],
     glow:[[.401,.12,.11,.012,.04,.06,HEAD],[.401,.12,-.11,.012,.04,.06,HEAD],[-.401,.14,.13,.012,.06,.04,TAIL,'t'],[-.401,.14,-.13,.012,.06,.04,TAIL,'t']]},
-  pickup:{L:.76,wr:.052,wx:.24,wz:.135,body:[[0,.1,0,.76,.11,.3,'b'],[.12,.225,0,.28,.14,.28,'b'],[.13,.235,0,.26,.07,.286,'g'],[-.17,.185,.14,.36,.06,.02,'b'],[-.17,.185,-.14,.36,.06,.02,'b'],[-.37,.185,0,.02,.06,.3,'b'],[-.12,.11,0,.2,.06,.305,[.55,.2,.03]]],
+  pickup:{L:.76,wr:.052,wx:.24,wz:.15,ww:.05,body:[[0,.1,0,.76,.11,.3,'b'],[.12,.225,0,.28,.14,.28,'b'],[.13,.235,0,.26,.07,.286,'g'],[-.17,.185,.14,.36,.06,.02,'b'],[-.17,.185,-.14,.36,.06,.02,'b'],[-.37,.185,0,.02,.06,.3,'b'],[-.12,.11,0,.2,.06,.305,[.55,.2,.03]]],
     glow:[[.12,.31,0,.05,.03,.05,[3,1.2,.1],'b'],[.381,.11,.1,.012,.035,.06,HEAD],[.381,.11,-.1,.012,.035,.06,HEAD],[-.381,.12,.11,.012,.035,.05,TAIL,'t'],[-.381,.12,-.11,.012,.035,.05,TAIL,'t']]},
   scoot:{L:.36,wr:.04,wx:.11,wz:0,ww:.03,body:[[0,.1,0,.24,.08,.08,'b'],[-.02,.16,0,.12,.03,.08,[.06,.06,.07]],[-.13,.24,0,.12,.12,.12,'a'],[.1,.2,0,.02,.09,.12,[.08,.08,.09]],[-.01,.26,0,.06,.12,.06,[.3,.28,.32]],[-.01,.345,0,.05,.05,.05,[.6,.6,.62]]],
     glow:[[.12,.17,0,.02,.03,.04,HEAD],[-.191,.24,0,.012,.02,.1,[3,.3,1.6]],[-.13,.2,0,.12,.012,.125,TAIL,'t']]}};
@@ -1742,7 +1753,7 @@ function updGCars(dt){
 const PMAX=180,peds=[];
 // Passanten nach Vorlage: Beine und Arme schwingen beim Gehen, Kopf, Haare oder Mütze, Jacke oder Mantel, Tasche oder Rucksack, manche mit Neon-Visier. 1,75 m = .35
 const pedS=new PartSet(GEO.box,popify(new THREE.MeshStandardMaterial({roughness:.75,metalness:0,emissive:0x141420}),{bounce:true}),PMAX*16),pedGlowS=new PartSet(GEO.box,new THREE.MeshBasicMaterial(),PMAX*2),
-  pedUmbS=new PartSet(new THREE.ConeGeometry(1,.45,8),new THREE.MeshBasicMaterial(),PMAX);
+  pedUmbS=new PartSet(new THREE.ConeGeometry(1,.45,8),new THREE.MeshBasicMaterial({transparent:true,opacity:.72,depthWrite:false}),PMAX);
 const SKIN=[[.62,.42,.3],[.45,.28,.18],[.3,.18,.11],[.7,.52,.38],[.55,.36,.24]],HAIR=[[.05,.04,.05],[.2,.1,.05],[.35,.1,.3],[.5,.5,.52],[.06,.2,.22]],
   JACKET=[[.3,.16,.45],[.1,.3,.32],[.55,.38,.12],[.6,.22,.08],[.3,.1,.25],[.18,.18,.24],[.25,.42,.36],[.42,.08,.16]],PANTS=[[.1,.09,.13],[.16,.15,.2],[.2,.17,.12],[.08,.1,.14]],VISOR=[[.3,2.6,2.2],[2.6,.3,1.5],[2.6,1.6,.2]];
 function pedLook(){const R=()=>Math.random(),pk=a=>a[(R()*a.length)|0];return{skin:pk(SKIN),hair:pk(HAIR),jacket:pk(JACKET),pants:pk(PANTS),coat:R()<.35,hat:R()<.25,visor:R()<.3?pk(VISOR):null,bag:R()<.3,pack:R()<.25,umb:pk(PARKC)}}
@@ -1792,7 +1803,7 @@ function updPeds(dt){pedS.begin();pedGlowS.begin();pedUmbS.begin();
     part(0,.326,0,.045,.045,.045,L.skin);part(0,.354,-.003,L.hat?.056:.05,L.hat?.022:.018,L.hat?.056:.052,L.hat?L.jacket.map(v=>v*.6):L.hair);
     if(L.pack)part(0,.25,-.04,.06,.08,.03,[.12,.12,.15]);if(L.bag)part(.07,.15,0,.025,.045,.055,[.14,.12,.16]);
     if(L.visor){const q=W(0,.33+bob,.024);pedGlowS.add(q[0],q[1],q[2],.044,.011,.008,ry,0,L.visor)}
-    if(rainOn){const s1=W(.056,.31,.11),q=W(.05,.43,.07);pedS.add(s1[0],s1[1]+.06+bob,s1[2],.008,.14,.008,ry,0,[.08,.08,.09]);pedUmbS.add(q[0],q[1]+bob,q[2],.085,.055,.085,0,0,L.umb)}}   // Schirm am Stiel
+    if(rainOn){const s1=W(.056,.31,.11),q=W(.05,.43,.07);pedS.add(s1[0],s1[1]+.06+bob,s1[2],.008,.14,.008,ry,0,[.08,.08,.09]);pedUmbS.add(q[0],q[1]+bob,q[2],.065,.045,.065,0,0,L.umb)}}   // Schirm am Stiel
   pedS.end();pedGlowS.end();pedUmbS.end()}
 // Luftschiff mit Werbung
 const blimp=new THREE.Group();{const b=new THREE.Mesh(new THREE.SphereGeometry(1,24,12),new THREE.MeshStandardMaterial({color:0x1a1c26,roughness:.4,metalness:.6}));b.scale.set(2.4,.7,.7);blimp.add(b);
@@ -2363,7 +2374,7 @@ addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());if(e.key==='Shift'
 addEventListener('blur',()=>keys.clear());
 // ============================================================ Fortschritt: Aufträge, Freischaltungen, Erfolge, Baugebiet
 const LSPR='neonstadt-prog',AREA=[14,18,20];
-const PROG={area:0,styles:[1,2],park:2,rail:false,sandbox:false,done:{},ach:{},cnt:{floors:0,parks:0,roads:0,signs:0,rails:0,parkUp:0,monument:0,tall:0,heli:0,photo:0,orbit:0,actions:0,styleFloors:[0,0,0,0]}};
+const PROG={area:0,styles:[1,2],park:2,rail:false,sandbox:false,done:{},ach:{},cnt:{floors:0,parks:0,roads:0,signs:0,rails:0,parkUp:0,monument:0,tall:0,heli:0,photo:0,orbit:0,actions:0,wishes:0,styleFloors:[0,0,0,0]}};
 try{const sv=JSON.parse(localStorage.getItem(LSPR)||'null');if(sv){const{cnt,...rest}=sv;Object.assign(PROG,rest);Object.assign(PROG.cnt,cnt||{})}}catch(e){}
 function progSave(){try{localStorage.setItem(LSPR,JSON.stringify(PROG))}catch(e){}}
 const cloneCell=c=>({...c,sg:c.sg.slice(),cn:c.cn?c.cn.slice():undefined});
@@ -2405,6 +2416,7 @@ const ERF=[
   ['wetter','Wetterfrosch','Drei Wetter gleichzeitig','cloud',()=>Object.values(wth).filter(w=>w.on).length>=3],
   ['foto','Fotograf','Nutze den Fotomodus','cam',()=>PROG.cnt.photo>=1],
   ['rund','Nachtschwärmer','Starte einen Rundflug','orbit',()=>PROG.cnt.orbit>=1],
+  ['zuhoer','Zuhörerin','Erfülle 5 Wünsche aus dem Stadtgeflüster','star',()=>(PROG.cnt.wishes||0)>=5,()=>[PROG.cnt.wishes||0,5]],
   ['stile','Architekt','Baue in allen vier Stilen','cubes',()=>PROG.cnt.styleFloors.every(v=>v>0),()=>[PROG.cnt.styleFloors.filter(v=>v>0).length,4]],
   ['buerger','Bürgermeister','Erledige alle Aufträge','crown',()=>AUF.every(a=>PROG.done[a.id]),()=>[AUF.filter(a=>PROG.done[a.id]).length,AUF.length]]];
 // Fortschritt messen: Unterschied zum letzten Stand, nur Zuwachs zählt
@@ -2429,6 +2441,18 @@ function progEval(){let ch=false;
   for(const[id,t,d,ic,f]of ERF){if(PROG.ach[id]||!f())continue;PROG.ach[id]=Date.now();ch=true;achShow('Erfolg',t,tr(d),ic)}
   if(ch){progSave();areaFrame();updLocks()}progUI()}
 window.progEval=progEval;
+// Stadtgeflüster: ab und zu äußert ein Passant einen kleinen Wunsch; wer ihn bald erfüllt, sammelt Wünsche (Erfolg „Zuhörerin“)
+const WISH=[['parks','Hier fehlt Grün!'],['signs','Mehr Licht hier!'],['floors','Wir brauchen Wohnungen!'],['roads','Eine Straße wäre gut!']];
+let wish=null,wishT=40;
+function wishTick(dt){const el=$('#wish');if(wish){wish.t-=dt;const p=peds[wish.pi];if(!p||wish.t<=0||PROG.sandbox&&false){el.hidden=true;wish=null;wishT=45+Math.random()*30;return}
+    if(PROG.cnt[wish.k]>wish.v0&&!wish.ok){wish.ok=true;wish.t=Math.min(wish.t,2.5);PROG.cnt.wishes=(PROG.cnt.wishes||0)+1;el.classList.add('ok');$('#wishT').textContent=tr('Danke!');sfx('up',5);progSave();progEval()}
+    const a=walkGraph.get(p.node),b=p.edge?walkGraph.get(p.edge.to):a;if(!a){el.hidden=true;wish=null;return}const x=a.x+(b.x-a.x)*p.t,z=a.z+(b.z-a.z)*p.t,v=new THREE.Vector3(x,D+.5,z).project(camera);
+    el.hidden=v.z>1||Math.abs(v.x)>1||Math.abs(v.y)>1;el.style.left=((v.x+1)/2*innerWidth)+'px';el.style.top=((1-v.y)/2*innerHeight)+'px';return}
+  wishT-=dt;if(wishT>0||!peds.length||gest||!goalsEl.hidden)return;
+  // ein Passant in der Bildmitte, Wunsch passend zum aktuellen Auftrag
+  let best=-1,bd=.5;peds.forEach((p,n)=>{const a=walkGraph.get(p.node);if(!a)return;const v=new THREE.Vector3(a.x,D+.4,a.z).project(camera);const d=Math.hypot(v.x,v.y);if(v.z<1&&d<bd){bd=d;best=n}});
+  if(best<0){wishT=8;return}const cur=AUF.find(a=>!PROG.done[a.id]),pref={gruen:'parks',licht:'signs',wohn:'floors',verkehr:'roads'}[cur?.id],w=WISH.find(x=>x[0]===pref)||WISH[(Math.random()*WISH.length)|0];
+  wish={pi:best,k:w[0],v0:PROG.cnt[w[0]],t:14,ok:false};const el2=$('#wish');el2.classList.remove('ok');$('#wishT').textContent=tr(w[1])}
 // Oberfläche
 const goalsEl=$('#goals');let gTab='auf';
 function goalsOpen(o){goalsEl.hidden=!o;document.body.classList.toggle('sheet',o);$('#bGoals').setAttribute('aria-expanded',String(o));if(o){PROG.fresh=false;progSave();menuOpen(false);wxOpen(false);progUI();showArea(2.5)}}
@@ -2447,12 +2471,13 @@ function progUI(){
   $('#sandbox').checked=PROG.sandbox;$('#sbT').textContent=tr('Freies Bauen');$('#sbS').textContent=tr('Alles frei, kein Baugebiet – Aufträge zählen weiter');
   const GIFT=`<svg viewBox="0 0 24 24">${IC.gift}</svg>`,card=(a,kind)=>{const v=Math.min(a.v(),a.n);
     if(kind==='main')return`<div class="card main"><small class="ck">${esc(tr('Aktueller Auftrag'))}</small><div class="ct"><b>${esc(tr(a.t))}</b><span class="pv">${v} / ${a.n}</span></div><p>${esc(tr(a.d,{n:a.n}))}</p><div class="bar"><i style="width:${(v/a.n*100).toFixed(0)}%"></i></div><span class="rw">${GIFT}${esc(tr(a.rw))}</span></div>`;
-    if(kind==='next')return`<div class="card wait"><div class="ct"><b>${esc(tr(a.t))}</b><span class="pv">${v} / ${a.n}</span></div><span class="rw">${GIFT}${esc(tr(a.rw))}</span></div>`;
+    if(kind==='next')return`<div class="card wait"><div class="ct"><b>${esc(tr(a.t))}</b><span class="pv">${v} / ${a.n}</span></div>${v?`<div class="bar"><i style="width:${(v/a.n*100).toFixed(0)}%"></i></div>`:''}<span class="rw">${GIFT}${esc(tr(a.rw))}</span></div>`;
     return`<div class="card done"><div class="ct"><b>${esc(tr(a.t))}</b><span class="pv">✓</span></div><span class="rw">${GIFT}${esc(tr(a.rw))}</span></div>`};
+  const own=`<p class="gown">${esc(tr('Von dir gebaut: {f} Etagen · {p} Parkfelder · {s} Schilder · {r} Straßen',{f:PROG.cnt.floors,p:PROG.cnt.parks,s:PROG.cnt.signs,r:PROG.cnt.roads}))}${PROG.cnt.wishes?' · '+esc(tr('{w} Wünsche erfüllt',{w:PROG.cnt.wishes})):''}</p>`;
   if(gTab==='auf'){const act=open[0],next=open.slice(1),done=AUF.filter(a=>PROG.done[a.id]);
-    $('#gList').innerHTML=(act?card(act,'main'):`<div class="card main"><b>${esc(tr('Alle Aufträge erledigt'))}</b></div>`)+`<p class="gnote">${esc(tr('Es zählt nur, was du selbst baust. Fortschritt für spätere Aufträge sammelst du schon jetzt.'))}</p>`+
+    $('#gList').innerHTML=own+(act?card(act,'main'):`<div class="card main"><b>${esc(tr('Alle Aufträge erledigt'))}</b></div>`)+`<p class="gnote">${esc(tr('Es zählt nur, was du selbst baust. Fortschritt für spätere Aufträge sammelst du schon jetzt.'))}</p>`+
       (next.length?`<p class="gsec">${esc(tr('Danach'))}</p>`+next.map(a=>card(a,'next')).join(''):'')+(done.length?`<details class="gdone"><summary class="gsec">${esc(tr('Erledigt'))} · ${done.length}</summary>${done.map(a=>card(a,'done')).join('')}</details>`:'')}
-  else $('#gList').innerHTML='<div class="badges">'+ERF.map(([id,t,d,ic,,pr])=>{const got=!!PROG.ach[id],pv=!got&&pr?pr():null;return`<div class="badge${got?' got':''}"><i><svg viewBox="0 0 24 24">${IC[ic]}</svg></i><div><b>${esc(tr(t))}</b><span>${esc(tr(d))}</span>${pv?`<em><u style="width:${Math.min(100,pv[0]/pv[1]*100).toFixed(0)}%"></u></em>`:''}</div></div>`}).join('')+'</div>';
+  else $('#gList').innerHTML=own+'<div class="badges">'+ERF.map(([id,t,d,ic,,pr])=>{const got=!!PROG.ach[id],pv=!got&&pr?pr():null;return`<div class="badge${got?' got':''}"><i><svg viewBox="0 0 24 24">${IC[ic]}</svg></i><div><b>${esc(tr(t))}</b><span>${esc(tr(d))}</span>${pv?`<em><u style="width:${Math.min(100,pv[0]/pv[1]*100).toFixed(0)}%"></u></em><small class="bn">${Math.min(pv[0],pv[1])} / ${pv[1]}</small>`:''}</div></div>`}).join('')+'</div>';
   const cur=open[0],tk=$('#track');tk.hidden=!cur||document.body.classList.contains('photo');
   if(cur){const v=Math.min(cur.v(),cur.n);$('#trK').textContent=tr('Auftrag');$('#trT').textContent=tr(cur.t);$('#trB').style.width=(v/cur.n*100)+'%';$('#trV').textContent=`${v}/${cur.n}`;tk.title=tr(cur.d,{n:cur.n})+' → '+tr(cur.rw)}
   $('#goalN').textContent=PROG.fresh?'!':'';$('#bGoals').classList.toggle('pulse',!!PROG.fresh);$('#bGoals').title=tr('Aufträge und Erfolge (J)');$('#bGoals').setAttribute('aria-label',tr('Aufträge und Erfolge'))}
@@ -2475,7 +2500,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;UT.val
   if(faceHL.visible){if((!hoverXY||state.tool!=='neon'||gest)&&!(gest&&gest.kind==='sign'))neonAim(null);else aimMat.opacity=.8+.2*Math.sin(T*7)}
   if(hl.count)hlMat.opacity=.3+.12*Math.sin(T*5);
   if(areaLine.visible){areaFlash=Math.max(0,areaFlash-dt);areaMat.opacity=.35+.2*Math.sin(T*2)+Math.min(1,areaFlash)*.6*(.6+.4*Math.sin(T*14))}
-  updCars(dt);updGCars(dt);updPeds(dt);updSparks(dt);updTrains(dt);
+  updCars(dt);updGCars(dt);updPeds(dt);wishTick(dt);updSparks(dt);updTrains(dt);
   if(updWeather(dt)||atmoDirty){atmoDirty=false;computeAP();applyAP()}
   matBlink.color.setScalar(Math.sin(T*2.6)>.55?1:.08);matSign.color.setScalar(.93+.07*Math.sin(T*1.7)*(Math.random()<.02?-6:1));
   for(let a=0;a<3;a++){const ph=T/7+a*.33,f=ph%1,id=(Math.floor(ph)*3+a*2)%6;if(matAd[a].map!==tex.ads[id])matAd[a].map=tex.ads[id];matAd[a].color.setScalar(f<.04?(Math.random()<.5?2.2:.25):1);
@@ -2490,7 +2515,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;UT.val
   if(!fpsDone){fpsT+=dt;if(fpsT>2){fpsN++;if(fpsT>6){fpsDone=true;const fps=fpsN/4;if(fps<24&&Q&&!qManual){setQuality(0,false);toast('Effekte reduziert, damit alles flüssig läuft')}}}}
   requestAnimationFrame(frame)}
 requestAnimationFrame(t=>{last=t;frame(t);const l=$('#load');l.style.opacity='0';setTimeout(()=>l.remove(),900)});
-window.NEON={PROG,progEval,progReset,progCommit,inArea,get heliPads(){return[...new Set(HELI.values())].length},trains,signCover,wideOf,faceHL,setHour,setWeather,nextDaytime,wth,get hour(){return hour},AP,idleState:()=>({idle,mouseXY,over:overUI(),can:canIdle()}),roadAxis,roadKind,setPullMode,killIntro,get G(){return G},set G(v){G=v},rebuild,snap,load,restore,pick,makePlan,apply,setTool,generate,state,STATS,B,undo,redo,rectPlan,extrude,pullApply,regionOf,topRegion,botRegion,sideRegion,project,setQuality,setTilt,camera,controls,hl,keys,KV,topOf,rng,segOf,get tiltOn(){return tiltOn},get gcars(){return gcars.length},get T(){return T}};
+window.NEON={wishNow:()=>{wishT=0},PROG,progEval,progReset,progCommit,inArea,get heliPads(){return[...new Set(HELI.values())].length},trains,signCover,wideOf,faceHL,setHour,setWeather,nextDaytime,wth,get hour(){return hour},AP,idleState:()=>({idle,mouseXY,over:overUI(),can:canIdle()}),roadAxis,roadKind,setPullMode,killIntro,get G(){return G},set G(v){G=v},rebuild,snap,load,restore,pick,makePlan,apply,setTool,generate,state,STATS,B,undo,redo,rectPlan,extrude,pullApply,regionOf,topRegion,botRegion,sideRegion,project,setQuality,setTilt,camera,controls,hl,keys,KV,topOf,rng,segOf,get tiltOn(){return tiltOn},get gcars(){return gcars.length},get T(){return T}};
 }
 </script>
 <script>setTimeout(function(){var l=document.getElementById('load');if(l&&!window.NEON){document.getElementById('loadP').textContent=tr('three.js konnte nicht geladen werden. Prüfe die Verbindung und lade die Seite neu.');}},15000);</script>
