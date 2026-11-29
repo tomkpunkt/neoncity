@@ -627,7 +627,7 @@ vec2 pixel=fwidth(uw);
 float footprint=max(pixel.x,pixel.y),det=1.-smoothstep(.045,.17,footprint);
 float aa=.008+max(pixel.x*W,pixel.y*Hh);
 vec3 L=vColor;float lum=max(L.r,max(L.g,L.b)),base=step(.15,lum);
-float per=8.+22.*fract(sd*23.1),tt=uTime/per+sd*17.,cy=floor(tt),since=fract(tt)*per,thr=IROOM==2?.04:(base>.5?.18:.9);
+float per=8.+22.*fract(sd*23.1),tt=uTime/per+sd*17.,cy=floor(tt),since=fract(tt)*per,thr=IROOM==2?.04:(base>.5?.32:.9);
 float on=step(thr,h1(vec2(cy,sd*91.)));
 if(base<.5)L=mix(vec3(1.,.78,.52),vec3(.75,.9,1.),step(.6,fract(sd*41.)))*.8;
 // Selten ein kurzer Aussetzer beim Einschalten, fest pro Fenster und Zyklus.
@@ -1009,8 +1009,8 @@ function newBolt(){const pts=[],a=Math.random()*Math.PI*2,r=26+Math.random()*12;
       if(depth<2&&Math.random()<.18)walk(nx,ny,nz,3+Math.random()*4|0,depth+1);px=nx;py=ny;pz=nz}};
   walk(Math.cos(a)*r,22,Math.sin(a)*r,30,0);bolt.geometry.dispose();bolt.geometry=new THREE.BufferGeometry();bolt.geometry.setAttribute('position',new THREE.Float32BufferAttribute(pts,3))}
 const steamMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:UT,uScale:US,uCol:{value:new THREE.Color(.5,.45,.6)}},
-  vertexShader:`attribute float aPh;uniform float uTime,uScale;varying float vA;void main(){float t=fract(uTime*.11+aPh);vec3 p=position;p.y+=t*1.5;p.x+=sin(t*5.+aPh*31.)*.22*t;p.z+=cos(t*4.+aPh*17.)*.22*t;vA=(1.-t)*smoothstep(0.,.12,t);vec4 mv=modelViewMatrix*vec4(p,1.);gl_PointSize=(.25+.9*t)*uScale/-mv.z;gl_Position=projectionMatrix*mv;}`,
-  fragmentShader:`uniform vec3 uCol;varying float vA;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(uCol,smoothstep(.5,.05,d)*vA*.16);}`});
+  vertexShader:`attribute float aPh;uniform float uTime,uScale;varying float vA;void main(){float t=fract(uTime*.11+aPh);vec3 p=position;p.y+=t*1.5;p.x+=sin(t*5.+aPh*31.)*.22*t;p.z+=cos(t*4.+aPh*17.)*.22*t;vA=(1.-t)*smoothstep(0.,.12,t);vec4 mv=modelViewMatrix*vec4(p,1.);gl_PointSize=(.5+1.8*t)*uScale/-mv.z;gl_Position=projectionMatrix*mv;}`,
+  fragmentShader:`uniform vec3 uCol;varying float vA;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(uCol,smoothstep(.5,.05,d)*vA*.12);}`});
 const flyMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uTime:UT,uScale:US},
   vertexShader:`attribute float aPh;uniform float uTime,uScale;varying float vA;void main(){float t=uTime*.6+aPh*6.28;vec3 p=position+vec3(sin(t*1.3)*.14,sin(t*.9)*.09,cos(t*1.1)*.14);vA=.5+.5*sin(t*3.+aPh*20.);vec4 mv=modelViewMatrix*vec4(p,1.);gl_PointSize=.07*uScale/-mv.z;gl_Position=projectionMatrix*mv;}`,
   fragmentShader:`varying float vA;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vec3(1.2,2.2,.6),smoothstep(.5,0.,d)*vA);}`});
@@ -1047,6 +1047,8 @@ function extents(c,i,j,k){const nb=[occ(i+1,j,k),occ(i,j+1,k),occ(i-1,j,k),occ(i
   return{nb,x0:-.5+(sm[2]?0:GAP),x1:.5-(sm[0]?0:GAP),z0:-.5+(sm[3]?0:GAP),z1:.5-(sm[1]?0:GAP),shp:[0,1,2,3].map(q=>c.cn&&!nb[q]&&!nb[(q+1)%4]?c.cn[q]:0)}}
 function deck(c,i,j,ci){const x=wx(i),z=wz(j),v=.9+hash(i,j,5)*.2;B.deck.add(x,(D-.7)/2,z,1,D+.7,1,0,[v,v,v],ci);
   for(let d=0;d<4;d++){if(isLand(at(i+DX[d],j+DZ[d])))continue;B.glow.add(x+DX[d]*.503,.05,z+DZ[d]*.503,1,.022,.006,DROT[d],WATERLINE,ci);
+    B.conc.add(x+DX[d]*.47,D+.012,z+DZ[d]*.47,d%2?1:.08,.04,d%2?.08:1,0,[.2,.2,.23],ci);B.glow.add(x+DX[d]*.505,D-.03,z+DZ[d]*.505,1,.012,.006,DROT[d],mul(WATERLINE,.7),ci);   // Kaikante mit Lichtband
+    B.glow.add(x+DX[d]*.525,.012,z+DZ[d]*.525,1.04,.006,.05,DROT[d],[.35,.45,.55],ci);   // Schaumlinie
     if(!c.m&&hash(i,j,d,6)<.3){const u=(hash(i,j,d,7)-.5)*.7;B.cyl.add(x+DX[d]*.42+TX[d]*u,D+.04,z+DZ[d]*.42+TZ[d]*u,.05,.08,.05,0,DARK,ci)}}}
 // Straßen: 1 gerade in x, 2 gerade in z, 3 Kreuzung, 4 Ende oder Kurve. Zwei gerade Felder nebeneinander = breite Straße
 function roadAxis(i,j){const c=at(i,j);if(!isRoad(c))return 0;const cn=[0,1,2,3].map(d=>isRoad(at(i+DX[d],j+DZ[d])));const rx=cn[0]&&cn[2],rz=cn[1]&&cn[3];return rx&&!rz?1:rz&&!rx?2:rx&&rz?3:4}
@@ -1202,7 +1204,7 @@ function segTop(c,i,j,ci,k,x,z,x0,x1,z0,z1,F,Gl,shp,isTop){
     for(const sd of[-1,1])B.glow.add(cx+sd*.16,y+.02,cz,.07,.008,.52,0,HPAD,ci);B.glow.add(cx,y+.02,cz,.32,.008,.07,0,HPAD,ci);
     for(const[a,b]of[[1,1],[1,-1],[-1,1],[-1,-1]])B.blink.add(cx+a*.78,y+.03,cz+b*.78,.05,.05,.05,0,RED,ci)}}
   else if(!c.rt){const nAc=st===0?(tp>=6?1+(r(3)<.35?1:0):(r(3)<.5?1:0)):Math.floor(r(3)*2.3);   // hohe Konzerndächer: Klimaanlagenfor(let t=0;t<nAc;t++)B.dark.add(rx+(r(4+t)-.5)*(w-.32),top+.09,rz+(r(8+t)-.5)*(dz-.32),.18,.13,.15,r(12+t)*1.5,DARK,ci);
-    if((st===1||st===2)&&r(13)<.3){const ox=(r(14)-.5)*.3,oz=(r(15)-.5)*.3;B.dark.add(rx+ox,top+.07,rz+oz,.42,.14,.42,0,DARK2,ci);B.cyl.add(rx+ox,top+.44,rz+oz,.56,.6,.56,0,TANK,ci)}
+    if((st===1||st===2)&&r(13)<.3){const ox=(r(14)-.5)*.3,oz=(r(15)-.5)*.3;B.dark.add(rx+ox,top+.07,rz+oz,.36,.14,.36,0,DARK2,ci);B.cyl.add(rx+ox,top+.35,rz+oz,.46,.42,.46,0,TANK,ci)}
     if(st===2&&r(16)<.6)B.roof.add(rx+(r(17)-.5)*.3,top+.12,rz+(r(18)-.5)*.3,.45,.2,.45,0,TARP[(r(19)*3)|0],ci)}
   if(!pag&&!heli&&!c.rt&&((tp>=7&&r(20)<.55)||r(20)<.15)){const ah=.4+r(21)*(tp>=8?1.2:.6),ox=(r(22)<.5?-1:1)*(w/2-.12),oz=(r(23)<.5?-1:1)*(dz/2-.12);B.dark.add(rx+ox,top+ah/2,rz+oz,.02,ah,.02,0,DARK,ci);B.blink.add(rx+ox,top+ah+.02,rz+oz,.045,.045,.045,0,RED,ci)}
   if(bb){const d=open.length?open[(r(24)*open.length)|0]:0,[px,pz,fw]=facePos(d,x,z,x0,x1,z0,z1),bw=Math.min(.86,fw-.08),bh=.5,by=top+.2+bh/2,ad=(r(25)*3)|0;
@@ -1636,7 +1638,7 @@ function updPeds(dt){const MB=pedBody.instanceMatrix.array,MU=pedUmb.instanceMat
     advancePed(p,dt);
     const a=walkGraph.get(p.node),b=p.edge?walkGraph.get(p.edge.to):a;
     const x=a.x+(b.x-a.x)*p.t,z=a.z+(b.z-a.z)*p.t,bob=p.edge?Math.abs(Math.sin(T*9+p.ph))*.008:0;
-    setM(MB,n*16,x,D+.16+bob,z,.08,.32,.06,0);setM(MU,n*16,x,D+.39+bob,z,rainOn?.11:0,rainOn?.07:0,rainOn?.11:0,0)});
+    setM(MB,n*16,x,D+.16+bob,z,.08,.32,.06,0);setM(MU,n*16,x,D+.39+bob,z,rainOn?.09:0,rainOn?.06:0,rainOn?.09:0,0)});
   pedBody.count=pedUmb.count=peds.length;pedBody.instanceMatrix.needsUpdate=pedUmb.instanceMatrix.needsUpdate=true}
 // Luftschiff mit Werbung
 const blimp=new THREE.Group();{const b=new THREE.Mesh(new THREE.SphereGeometry(1,24,12),new THREE.MeshStandardMaterial({color:0x1a1c26,roughness:.4,metalness:.6}));b.scale.set(2.4,.7,.7);blimp.add(b);
@@ -1659,7 +1661,7 @@ void main(){vec4 c=texture2D(tDiffuse,vUv);float ao=texture2D(tAO,vUv).r,lum=max
 c.rgb*=mix(1.,ao,uAmt*(1.-smoothstep(.45,1.4,lum)));gl_FragColor=c;}`});
 aoMix.uniforms.tAO.value=gtao.pdRenderTarget.texture;   // ShaderPass klont Uniforms – die echte AO-Textur erst hier setzen
 composer.addPass(gtao);composer.addPass(aoMix);
-const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.85,.55,.95);composer.addPass(bloom);composer.addPass(new OutputPass());
+const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.85,.4,.95);composer.addPass(bloom);composer.addPass(new OutputPass());
 const tiltShader=()=>({uniforms:{tDiffuse:{value:null},uStep:{value:new THREE.Vector2()},uR:{value:.5},uBand:{value:.09},uAmt:{value:1}},
   vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`uniform sampler2D tDiffuse;uniform vec2 uStep;uniform float uR,uBand,uAmt;varying vec2 vUv;
