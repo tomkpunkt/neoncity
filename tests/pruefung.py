@@ -218,6 +218,10 @@ def desktop(p):
     pruefe('Neuer Park startet als Wiese', pg.evaluate('NEON.G[212].g===2&&NEON.G[212].pk===0'))
     pruefe('Park-Ebene bleibt im Stadt-Code', pg.evaluate("(()=>{NEON.G[212].pk=4;const s=NEON.snap();NEON.load(s);return NEON.G[212].pk})()") == 4)
     pg.evaluate("NEON.setTool('build')")
+    # Landeplatz nur auf 2×2-Dächern, einzelne hohe Dächer bekommen keinen
+    einzeln = pg.evaluate(LEER + ";(()=>{for(let n=0;n<6;n++)NEON.G[42+n*3]={g:0,m:(1<<12)-1,s:0,c:0,sg:[]};NEON.rebuild();return NEON.heliPads})()")
+    quadrate = pg.evaluate(LEER + ";(()=>{for(const[i0,j0]of[[1,1],[5,1],[9,1],[13,1],[1,6],[5,6],[9,6],[13,6]])for(const[a,b]of[[0,0],[1,0],[0,1],[1,1]])NEON.G[(j0+b)*20+i0+a]={g:0,m:(1<<10)-1,s:0,c:1,sg:[]};NEON.rebuild();return NEON.heliPads})()")
+    pruefe('Landeplatz nur auf 2×2-Dächern', einzeln == 0 and 3 <= quadrate <= 8, f'einzeln {einzeln}, 2×2-Quadrate {quadrate} von 8')
     # Eckmodifikation an der tragenden Wand: an dieser Ecke kein L-Verbinder
     def keile(cn):
         return pg.evaluate(LEER + f""";(()=>{{const G=NEON.G;G[10*20+3]={{g:0,m:31,s:1,c:2,sg:[],cn:{cn}}};G[10*20+4]={{g:0,m:16,s:1,c:2,sg:[]}};
