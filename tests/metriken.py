@@ -2,7 +2,7 @@
 """Messwerte und feste Ansichten für Gebäude und Umgebung.
 
 Lädt die Startstadt wie der Smoke-Test, misst Bauzeit, Instanzen, Draw-Calls und Dreiecke
-und speichert sieben feste Ansichten (Übersicht, schräg, Straße, Dächer, Fassade nah, Tag, Spitze).
+und speichert neun feste Ansichten (Übersicht, schräg, Straße, Dächer, Fassade nah, Tag, Spitze, Container, Pagode).
 Dazu kommen zwei Bildwerte je Ansicht: Detaildichte (mittlere Kantenstärke) und Farbvielfalt
 (belegte Farbtöne mit nennenswertem Anteil). Ergebnis: <ziel>/metriken.json und <ziel>/<ansicht>.png.
 
@@ -19,7 +19,7 @@ ZIEL = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else '/tmp/neon-metriken')
 ZIEL.mkdir(parents=True, exist_ok=True)
 # Ziel x,y,z, Abstand, Polarwinkel, Azimut
 ANSICHTEN = {'1_uebersicht': (0, 2.6, 0, 23.5, 1.07, .78), '2_schraeg': (0, 2, 0, 15, 1.0, 2.2),
-             '3_strasse': None, '4_daecher': (-1, 5, -1, 8, .85, -1.2), '5_fassade': None, '6_tag': (0, 2, 0, 15, 1.0, 2.2), '7_spitze': None}
+             '3_strasse': None, '4_daecher': (-1, 5, -1, 8, .85, -1.2), '5_fassade': None, '6_tag': (0, 2, 0, 15, 1.0, 2.2), '7_spitze': None, '8_container': None, '9_pagode': None}
 
 
 def bildwerte(pfad):
@@ -53,13 +53,20 @@ with sync_playwright() as p:
         x, z, t, az = hoch
         ANSICHTEN['5_fassade'] = (x, 1.6, z, 6.5, 1.3, az)
         ANSICHTEN['7_spitze'] = (x, .14 + t * .62, z, 7.5, 1.12, az)   # Krone des höchsten Gebäudes
+    for n, sty in (('8_container', 2), ('9_pagode', 3)):   # höchstes Gebäude des Stils, freie Blickrichtung
+        v = pg.evaluate(f'''(()=>{{let best=null,bh=0;for(let j=0;j<20;j++)for(let i=0;i<20;i++){{const c=NEON.G[j*20+i];if(!c.m||c.s!=={sty})continue;const t=NEON.topOf(c.m);if(t>bh){{bh=t;best=[i,j,t]}}}}
+          if(!best)return null;const[i0,j0,t]=best;let az=0,sc=1e9;for(let k=0;k<8;k++){{const a=k*Math.PI/4;let s=0;for(let r=1;r<=6;r++){{const i=Math.round(i0+Math.sin(a)*r),j=Math.round(j0+Math.cos(a)*r),c=NEON.G[j*20+i];if(c&&c.m)s+=NEON.topOf(c.m)/r}}if(s<sc){{sc=s;az=a}}}}
+          return[i0-9.5,j0-9.5,t,az]}})()''')
+        if v:
+            x, z, t, az = v
+            ANSICHTEN[n] = (x, .14 + t * .31, z, 3.2 + t * .45, 1.15, az)
     calls = {}
     for n, v in ANSICHTEN.items():
         if not v:
             continue
         tx, ty, tz, r, phi, th = v
-        pg.evaluate(f"NEON.setHour({12 if n == '6_tag' else 22})")
-        pg.evaluate(f"NEON.setTilt({'false' if n == '5_fassade' else 'true'})")
+        pg.evaluate(f"NEON.setHour({12 if n in ('6_tag', '8_container') else 22})")
+        pg.evaluate(f"NEON.setTilt({'false' if n in ('5_fassade', '8_container', '9_pagode') else 'true'})")
         pg.evaluate(f"""(()=>{{const c=NEON.controls,cam=NEON.camera;c.minDistance=1;c.target.set({tx},{ty},{tz});cam.position.set({tx}+{r}*Math.sin({phi})*Math.sin({th}),{ty}+{r}*Math.cos({phi}),{tz}+{r}*Math.sin({phi})*Math.cos({th}));c.update()}})()""")
         pg.wait_for_timeout(2800)
         pg.screenshot(path=str(ZIEL / f'{n}.png'))
