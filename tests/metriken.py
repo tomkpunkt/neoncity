@@ -38,7 +38,7 @@ with sync_playwright() as p:
     pg.evaluate('NEON.killIntro()'); pg.evaluate('NEON.setQuality(1,true)'); pg.evaluate('NEON.setTilt(true)')
     pg.evaluate("document.body.classList.add('photo')")
     pg.wait_for_timeout(1500)
-    m = pg.evaluate('''(()=>{const t0=performance.now();for(let k=0;k<3;k++)NEON.rebuild();const ms=(performance.now()-t0)/3;
+    m = pg.evaluate('''(()=>{for(let k=0;k<3;k++)NEON.rebuild();const tt=[];for(let k=0;k<15;k++){const t0=performance.now();NEON.rebuild();tt.push(performance.now()-t0)}tt.sort((a,b)=>a-b);const ms=tt[7];   // Median aus 15 Neubauten nach 3 Aufwärmläufen
       let inst=0,buckets=0;for(const k in NEON.B){const n=NEON.B[k].n;inst+=n;if(n)buckets++}
       const G=NEON.G;let bauten=0,etagen=0,stile=[0,0,0,0],hoehen=new Set();for(const c of G){if(!c.m)continue;bauten++;etagen+=c.m.toString(2).split('1').length-1;stile[c.s]++;hoehen.add(NEON.topOf(c.m))}
       return{bauzeit_ms:+ms.toFixed(1),instanzen:inst,eimer_belegt:buckets,gebaeudefelder:bauten,etagen,stile,hoehenstufen:hoehen.size}})()''')
