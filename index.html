@@ -122,10 +122,13 @@ body.photo .exitphoto{display:grid;opacity:.55}
  .row p{font-size:13px}
 }
 /* Aufträge, Erfolge, Baugebiet */
-.track{margin-top:8px;display:flex;align-items:center;gap:8px;width:max-content;max-width:min(320px,60vw);padding:6px 10px;background:var(--pan);border:1px solid var(--line);border-radius:11px;cursor:pointer;font-size:13px;color:var(--mut);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.track{margin-top:10px;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(360px,60vw);padding:8px 12px;background:var(--pan);border:1px solid var(--line);border-radius:11px;cursor:pointer;font-size:13px;color:var(--mut);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .track:hover{border-color:rgba(22,230,255,.5)}
-.track b{color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.track i{position:relative;width:70px;height:4px;border-radius:2px;background:rgba(255,255,255,.12);flex:none;overflow:hidden}
+.track b{display:block;color:var(--ink);font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track>svg{width:20px;height:20px;flex:none;fill:none;stroke:var(--cy);stroke-width:1.8}
+.track span small{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.track span{display:block;min-width:0}
+.track i{position:relative;width:96px;height:4px;border-radius:2px;background:rgba(255,255,255,.12);flex:none;overflow:hidden}
 .track i em{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--mag),var(--cy));border-radius:2px;transition:width .5s}
 .track small{font-variant-numeric:tabular-nums;flex:none}
 .track[hidden]{display:none}
@@ -143,27 +146,43 @@ body.photo .exitphoto{display:grid;opacity:.55}
 .card p{margin:0;font-size:13px;color:var(--mut)}
 .card .bar{height:5px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}
 .card .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--mag),var(--cy));border-radius:3px}
-.card .rw{display:flex;align-items:center;gap:6px;font-size:12px;color:#ffd98a}
+.card .rw{display:flex;align-items:center;gap:6px;font-size:12px;color:#ffb3cb}
+.card.main{border-color:rgba(255,42,109,.55);background:linear-gradient(160deg,rgba(255,42,109,.14),rgba(22,230,255,.05));padding:12px 14px;gap:8px}
+.card.main .ct b{font-size:18px}
+.card.main p{font-size:14px;color:#d8d2f2}
+.card.main .bar{height:7px}
+.card .ck{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#ff8fb3}
+.gnote{margin:0 2px;font-size:12px;color:var(--mut)}
+.gdone summary{cursor:pointer;list-style:none;margin-bottom:6px}
+.gdone summary::-webkit-details-marker{display:none}
+.gdone{display:grid;gap:8px}
+.badge em{display:block;height:3px;margin-top:5px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}
+.badge em u{display:block;height:100%;background:var(--cy)}
+#bGoals.pulse{animation:gpulse 1.6s ease-in-out infinite;border-color:var(--mag)}
+@keyframes gpulse{50%{box-shadow:0 0 0 4px rgba(255,42,109,.25),0 0 22px rgba(255,42,109,.6)}}
+.ach{pointer-events:auto}
+.ach .btn{height:38px;margin-left:6px}
 .card .rw svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2}
 .card .pv{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
 .card.done{border-color:rgba(22,230,255,.35);background:rgba(22,230,255,.06)}
 .card.done .bar i{background:var(--cy)}
 .card.done .rw{color:var(--cy)}
-.card.wait{opacity:.5}
+.card.wait{opacity:.55;padding:8px 12px}
 .gsec{margin:6px 2px 0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
 .badges{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .badge{display:flex;gap:10px;align-items:center;padding:8px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03)}
 .badge i{width:38px;height:38px;flex:none;display:grid;place-items:center;clip-path:polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%);background:rgba(255,255,255,.08);color:var(--mut)}
 .badge i svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .badge b{display:block;font-size:13px}
-.badge span{display:block;font-size:11.5px;color:var(--mut);line-height:1.25}
+.badge span{display:block;font-size:12px;color:rgba(239,234,255,.68);line-height:1.25}
 .badge.got i{background:linear-gradient(135deg,var(--mag),#b44dff 50%,var(--cy));color:#fff;box-shadow:0 0 14px rgba(255,42,109,.5)}
 .badge:not(.got){opacity:.6}
 .gfoot{border-top:1px solid var(--line);padding:10px 12px;display:flex;align-items:center;gap:10px;font-size:14px;cursor:pointer}
 .gfoot input{width:18px;height:18px;accent-color:var(--cy)}
 .gfoot small{display:block;color:var(--mut);font-size:12px}
-.ach{left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 64px);transform:translate(-50%,-20px) scale(.96);opacity:0;pointer-events:none;display:flex;align-items:center;gap:12px;padding:10px 18px 10px 10px;background:linear-gradient(90deg,rgba(255,42,109,.22),rgba(22,230,255,.12)),var(--pan2);border:1px solid rgba(255,42,109,.6);border-radius:16px;box-shadow:0 0 30px rgba(255,42,109,.35);transition:opacity .35s,transform .45s cubic-bezier(.2,1.4,.4,1);z-index:7}
-.ach.show{opacity:1;transform:translate(-50%,0) scale(1)}
+.ach{left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 64px);transform:translate(-50%,-20px) scale(.96);opacity:0;visibility:hidden;display:flex;align-items:center;gap:12px;padding:10px 18px 10px 10px;background:linear-gradient(90deg,rgba(255,42,109,.22),rgba(22,230,255,.12)),var(--pan2);border:1px solid rgba(255,42,109,.6);border-radius:16px;box-shadow:0 0 30px rgba(255,42,109,.35);transition:opacity .35s,transform .45s cubic-bezier(.2,1.4,.4,1);z-index:7}
+.ach.show{opacity:1;visibility:visible;transform:translate(-50%,0) scale(1)}
+body.idle .ach.show{opacity:1;pointer-events:auto}
 .ach i{width:46px;height:46px;flex:none;display:grid;place-items:center;clip-path:polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%);background:linear-gradient(135deg,var(--mag),#b44dff 50%,var(--cy));color:#fff}
 .ach i svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .ach small{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#ffb3cb}
@@ -171,7 +190,7 @@ body.photo .exitphoto{display:grid;opacity:.55}
 .ach span{display:block;font-size:13px;color:var(--mut)}
 .st.locked{opacity:.55;border-style:dashed}
 .st.locked::after{content:'';display:inline-block;width:9px;height:9px;margin-left:6px;border:1.6px solid currentColor;border-radius:2px;border-top-width:3px;vertical-align:-1px}
-@media (max-width:760px){.goals{left:8px;right:8px;width:auto;top:calc(max(12px,env(safe-area-inset-top)) + 112px);max-height:calc(100dvh - 300px)}.track{max-width:calc(100vw - 28px)}.ach{top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 130px)}}
+@media (max-width:760px){.goals{left:0;right:0;bottom:0;top:auto;width:auto;max-height:64dvh;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)}body.sheet .dock{opacity:0;pointer-events:none}.badges{grid-template-columns:1fr}.track{max-width:calc(100vw - 28px)}.ach{top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 130px)}}
 @media (prefers-reduced-motion:reduce){.toast,.ui,.load{transition:none}}
 </style>
 <script>
@@ -374,7 +393,10 @@ const english={
   "Architekt": "Architect","Baue in allen vier Stilen": "Build in all four styles",
   "Bürgermeister": "Mayor","Erledige alle Aufträge": "Complete all contracts",
   "Freies Bauen an": "Free build on","Freies Bauen aus": "Free build off",
-  "Baugebiet": "Build zone"
+  "Baugebiet": "Build zone",
+  "Ausprobieren": "Try it","Aktueller Auftrag": "Current contract","Danach": "Up next","Auftrag": "Contract",
+  "Es zählt nur, was du selbst baust. Fortschritt für spätere Aufträge sammelst du schon jetzt.": "Only what you build yourself counts. Progress for later contracts is already collected.",
+  "Ziehe selbst ein Gebäude auf {n} Etagen": "Raise a building to {n} floors yourself"
 };
 const languageKey='neonstadt-language';
 let language=/^de(?:-|$)/i.test(navigator.language)?'de':'en';
@@ -415,7 +437,7 @@ window.addEventListener('error',e=>{
 <canvas id="c" tabindex="0" aria-label="Spielfläche von Neon City"></canvas>
 
 <header class="ui top">
-  <div class="brand"><h1>Neon City</h1><p><span id="dist">Distrikt</span> · <b id="stat">0 Etagen</b></p><div class="track" id="track" role="button" tabindex="0" title="Aufträge und Erfolge (J)" hidden><b id="trT"></b><i><em id="trB"></em></i><small id="trV"></small></div></div>
+  <div class="brand"><h1>Neon City</h1><p><span id="dist">Distrikt</span> · <b id="stat">0 Etagen</b></p><div class="track" id="track" role="button" tabindex="0" title="Aufträge und Erfolge (J)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18M12 9v11M12 9c-2-4-6-4-6-1.5S10 9 12 9c2 0 6 .5 6-1.5S14 5 12 9"/></svg><span><small id="trK">Auftrag</small><b id="trT"></b></span><i><em id="trB"></em></i><small id="trV"></small></div></div>
   <div class="daybar" id="daybar">
     <svg class="i dmoon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
     <div class="dtrack"><svg class="i dsun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg><input type="range" id="tday" min="0" max="1435" step="5" value="1320" aria-label="Tageszeit"></div>
@@ -461,7 +483,7 @@ window.addEventListener('error',e=>{
   <div class="glist" id="gList"></div>
   <label class="gfoot"><input type="checkbox" id="sandbox"><span><span id="sbT">Freies Bauen</span><small id="sbS">Alles frei, kein Baugebiet – Aufträge zählen weiter</small></span></label>
 </aside>
-<div class="ui ach" id="ach" role="status" aria-live="polite"><i><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4"/></svg></i><div><small id="achK">Erfolg</small><b id="achT"></b><span id="achD"></span></div></div>
+<div class="ui ach" id="ach" role="status" aria-live="polite"><i><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4"/></svg></i><div><small id="achK">Erfolg</small><b id="achT"></b><span id="achD"></span></div><button class="btn pri" id="achGo" hidden>Ausprobieren</button></div>
 <div class="ui hint" id="hint"></div>
 <div class="ui toast" id="toast" role="status" aria-live="polite"></div>
 <div class="lbl" id="lbl"></div>
@@ -1599,7 +1621,7 @@ class PartSet{constructor(geo,mat,cap,o={}){this.cap=cap;this.n=0;geo=geo.clone(
   end(){this.m.count=this.n;this.m.instanceMatrix.needsUpdate=true;this.m.instanceColor.needsUpdate=true}}
 const GCMAX=70,gcars=[];
 // Straßenverkehr nach Vorlage: Kleinwagen, Sportwagen, Taxi, Lieferwagen, Pickup mit Rundumlicht, Lieferroller. Maße in Feldern (1 = 5 m), x = vorn
-const carBodyS=new PartSet(GEO.box,popify(new THREE.MeshStandardMaterial({roughness:.35,metalness:.45,envMapIntensity:1.4,emissive:0x1a1a24}),{bounce:true}),GCMAX*12,{cast:true}),
+const carBodyS=new PartSet(GEO.box,popify(new THREE.MeshStandardMaterial({roughness:.35,metalness:.45,envMapIntensity:1.4,emissive:0x0e0e16}),{bounce:true}),GCMAX*12,{cast:true}),
   carGlowS=new PartSet(GEO.box,new THREE.MeshBasicMaterial(),GCMAX*7),carWheelS=new PartSet(new THREE.CylinderGeometry(.5,.5,1,10),new THREE.MeshStandardMaterial({color:0x111116,roughness:.8}),GCMAX*4);
 const GLAS=[.05,.07,.1],TYRE=[1,1,1],HEAD=[3,2.9,2.5],TAIL=[2.6,.1,.08],TAILB=[4,.2,.12],
   CARPAL={hatch:[[.2,.1,.32],[.32,.05,.06],[.05,.1,.25],[.3,.3,.33],[.6,.58,.55]],sport:[[.03,.18,.2],[.25,.03,.15],[.02,.02,.03]],taxi:[[.62,.38,.05]],van:[[.6,.58,.55]],pickup:[[.16,.2,.3]],scoot:[[.3,.06,.1]]};
@@ -1719,7 +1741,7 @@ function updGCars(dt){
   carBodyS.end();carGlowS.end();carWheelS.end()}
 const PMAX=180,peds=[];
 // Passanten nach Vorlage: Beine und Arme schwingen beim Gehen, Kopf, Haare oder Mütze, Jacke oder Mantel, Tasche oder Rucksack, manche mit Neon-Visier. 1,75 m = .35
-const pedS=new PartSet(GEO.box,popify(new THREE.MeshStandardMaterial({roughness:.75,metalness:0,emissive:0x2a2a38}),{bounce:true}),PMAX*11),pedGlowS=new PartSet(GEO.box,new THREE.MeshBasicMaterial(),PMAX*2),
+const pedS=new PartSet(GEO.box,popify(new THREE.MeshStandardMaterial({roughness:.75,metalness:0,emissive:0x141420}),{bounce:true}),PMAX*16),pedGlowS=new PartSet(GEO.box,new THREE.MeshBasicMaterial(),PMAX*2),
   pedUmbS=new PartSet(new THREE.ConeGeometry(1,.45,8),new THREE.MeshBasicMaterial(),PMAX);
 const SKIN=[[.62,.42,.3],[.45,.28,.18],[.3,.18,.11],[.7,.52,.38],[.55,.36,.24]],HAIR=[[.05,.04,.05],[.2,.1,.05],[.35,.1,.3],[.5,.5,.52],[.06,.2,.22]],
   JACKET=[[.3,.16,.45],[.1,.3,.32],[.55,.38,.12],[.6,.22,.08],[.3,.1,.25],[.18,.18,.24],[.25,.42,.36],[.42,.08,.16]],PANTS=[[.1,.09,.13],[.16,.15,.2],[.2,.17,.12],[.08,.1,.14]],VISOR=[[.3,2.6,2.2],[2.6,.3,1.5],[2.6,1.6,.2]];
@@ -1763,12 +1785,14 @@ function updPeds(dt){pedS.begin();pedGlowS.begin();pedUmbS.begin();
     const part=(lx,ly,lz,sx,sy,sz,col,rx=0)=>{const q=W(lx,ly+bob,lz);pedS.add(q[0],q[1],q[2],sx,sy,sz,ry,rx,col)};
     const limb=(lx,hy,len,w,d,ang,col)=>{const q=W(lx,hy+bob-Math.cos(ang)*len/2,Math.sin(ang)*len/2);pedS.add(q[0],q[1],q[2],w,len,d,ry,-ang,col)};   // hängt am Gelenk und pendelt
     limb(.02,.17,.16,.03,.035,sw,L.pants);limb(-.02,.17,.16,.03,.035,-sw,L.pants);
-    if(L.coat)part(0,.2,0,.085,.17,.055,L.jacket);else part(0,.235,0,.08,.13,.05,L.jacket);
-    limb(.053,.29,.12,.022,.025,-sw*.8,L.jacket);limb(-.053,.29,.12,.022,.025,sw*.8,L.jacket);
+    for(const sd of[1,-1]){const q=W(sd*.02,.012,Math.sin(sw*sd)*.16+.008);pedS.add(q[0],q[1]+bob,q[2],.034,.024,.05,ry,0,[.06,.06,.07])}   // Schuhe
+    if(L.coat)part(0,.2,0,.088,.17,.056,L.jacket);else part(0,.235,0,.088,.13,.052,L.jacket);part(0,.293,0,.096,.022,.054,L.jacket.map(v=>v*.85));   // Rumpf und Schultern
+    const um=rainOn?.9:0;limb(.056,.29,.12,.022,.025,um?-.9:-sw*.8,L.jacket);limb(-.056,.29,.12,.022,.025,sw*.8,L.jacket);   // mit Schirm: rechter Arm hält ihn hoch
+    for(const[sd,an]of[[1,um?-.9:-sw*.8],[-1,sw*.8]]){const q=W(sd*.056,.29-Math.cos(an)*.125,Math.sin(an)*.125);pedS.add(q[0],q[1]+bob,q[2],.022,.022,.022,ry,0,L.skin)}   // Hände
     part(0,.326,0,.045,.045,.045,L.skin);part(0,.354,-.003,L.hat?.056:.05,L.hat?.022:.018,L.hat?.056:.052,L.hat?L.jacket.map(v=>v*.6):L.hair);
     if(L.pack)part(0,.25,-.04,.06,.08,.03,[.12,.12,.15]);if(L.bag)part(.07,.15,0,.025,.045,.055,[.14,.12,.16]);
     if(L.visor){const q=W(0,.33+bob,.024);pedGlowS.add(q[0],q[1],q[2],.044,.011,.008,ry,0,L.visor)}
-    if(rainOn){const q=W(0,.4+bob,0);pedUmbS.add(q[0],q[1],q[2],.09,.06,.09,0,0,L.umb)}}
+    if(rainOn){const s1=W(.056,.31,.11),q=W(.05,.43,.07);pedS.add(s1[0],s1[1]+.06+bob,s1[2],.008,.14,.008,ry,0,[.08,.08,.09]);pedUmbS.add(q[0],q[1]+bob,q[2],.085,.055,.085,0,0,L.umb)}}   // Schirm am Stiel
   pedS.end();pedGlowS.end();pedUmbS.end()}
 // Luftschiff mit Werbung
 const blimp=new THREE.Group();{const b=new THREE.Mesh(new THREE.SphereGeometry(1,24,12),new THREE.MeshStandardMaterial({color:0x1a1c26,roughness:.4,metalness:.6}));b.scale.set(2.4,.7,.7);blimp.add(b);
@@ -2115,7 +2139,8 @@ function hover(x,y){if(gest)return;const hit=pick(x,y);if(state.tool==='shape'){
 const IDLE_MS=3200;let idle=false,lastAct=performance.now(),mouseXY=null;
 const uiBoxes=()=>[...document.querySelectorAll('.top .brand,.top .btns,.daybar,.dock')].map(el=>el.getBoundingClientRect());
 function wake(){lastAct=performance.now();if(idle){idle=false;document.body.classList.remove('idle')}}
-function canIdle(){const a=document.activeElement;return menu.hidden&&wxMenu.hidden&&dlg.hidden&&$("#goals").hidden&&!gest&&!overUI()&&!document.body.classList.contains('photo')&&!(a&&a!==canvas&&a.closest&&a.closest('.ui')&&a.matches(':focus-visible'))}
+let firstInput=false;addEventListener("pointerdown",()=>firstInput=true,true);addEventListener("keydown",()=>firstInput=true,true);
+function canIdle(){const a=document.activeElement;return firstInput&&!achBusy&&menu.hidden&&wxMenu.hidden&&dlg.hidden&&$("#goals").hidden&&!gest&&!overUI()&&!document.body.classList.contains('photo')&&!(a&&a!==canvas&&a.closest&&a.closest('.ui')&&a.matches(':focus-visible'))}
 function overUI(){if(!mouseXY)return false;const[x,y]=mouseXY;return uiBoxes().some(r=>x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)}   // Maus ruht über einer Leiste
 function goIdle(){idle=true;document.body.classList.add('idle');ghost.visible=false;showRegion(null);neonAim(null);label(null)}
 setInterval(()=>{if(!idle&&!document.hidden&&performance.now()-lastAct>IDLE_MS&&canIdle())goIdle()},250);
@@ -2362,26 +2387,26 @@ function areaFrame(){const a=areaSize(),h=a/2,y=D+.03;areaLine.geometry.dispose(
 function showArea(t){areaFlash=Math.max(areaFlash,t)}
 // Aufträge: der Reihe nach freigeschaltet (req), Fortschritt zählt nur, was du selbst baust
 const AUF=[
-  {id:'wohn',t:'Wohnraum',d:'Baue {n} neue Etagen',n:30,v:()=>PROG.cnt.floors,rw:'Stil „Konzern“',give:()=>PROG.styles.push(0)},
-  {id:'gruen',t:'Grüne Lunge',d:'Lege {n} Parkfelder an',n:6,v:()=>PROG.cnt.parks,rw:'Statue, Brunnen und Monument',give:()=>PROG.park=PKMAX},
-  {id:'licht',t:'Lichtermeer',d:'Setze {n} Leuchtschilder oder Werbetafeln',n:8,v:()=>PROG.cnt.signs,rw:'Baugebiet 18 × 18',give:()=>PROG.area=Math.max(PROG.area,1)},
-  {id:'verkehr',t:'Verkehrsader',d:'Baue {n} Straßenfelder',n:12,v:()=>PROG.cnt.roads,rw:'Magnetbahn auf Dächern',give:()=>PROG.rail=true},
-  {id:'turm',t:'Wolkenkratzer',d:'Ziehe ein Gebäude auf {n} Etagen',n:16,v:()=>PROG.cnt.tall,req:'wohn',rw:'Stil „Pagode“',give:()=>PROG.styles.push(3)},
-  {id:'bahn',t:'Pendlerlinie',d:'Lege {n} Felder Magnetbahn',n:3,v:()=>PROG.cnt.rails,req:'verkehr',rw:'Baugebiet 20 × 20',give:()=>PROG.area=2},
-  {id:'kultur',t:'Kulturmeile',d:'Hebe einen Park auf „Monument“',n:1,v:()=>PROG.cnt.monument,req:'gruen',rw:'Titel „Stadtplanerin“',give:()=>{}}];
-const IC={star:'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',tower:'<path d="M9 21V6l3-3 3 3v15M6 21h12M12 8v1M12 12v1M12 16v1"/>',leaf:'<path d="M5 19c0-8 6-14 14-14 0 8-6 14-14 14zM5 19l8-8"/>',bolt:'<path d="M13 2 5 13h6l-1 9 8-11h-6z"/>',heli:'<circle cx="12" cy="12" r="8"/><path d="M9 8v8M15 8v8M9 12h6"/>',cloud:'<path d="M7 17a4 4 0 1 1 1-7.9A5 5 0 0 1 18 10a3.5 3.5 0 0 1-.5 7z"/>',cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',orbit:'<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>',cubes:'<path d="M4 8l4-2 4 2v5l-4 2-4-2zM12 13l4-2 4 2v5l-4 2-4-2z"/>',crown:'<path d="M4 18h16l1-10-5 4-4-7-4 7-5-4z"/>',stack:'<path d="M4 7l8-4 8 4-8 4zM4 12l8 4 8-4M4 17l8 4 8-4"/>'};
+  {id:'wohn',t:'Wohnraum',d:'Baue {n} neue Etagen',n:30,v:()=>PROG.cnt.floors,rw:'Stil „Konzern“',give:()=>PROG.styles.push(0),go:()=>{setTool('build');state.style=0;press('#sts .st','s',0)}},
+  {id:'gruen',t:'Grüne Lunge',d:'Lege {n} Parkfelder an',n:6,v:()=>PROG.cnt.parks,rw:'Statue, Brunnen und Monument',give:()=>PROG.park=PKMAX,go:()=>setTool('park')},
+  {id:'licht',t:'Lichtermeer',d:'Setze {n} Leuchtschilder oder Werbetafeln',n:8,v:()=>PROG.cnt.signs,rw:'Baugebiet 18 × 18',give:()=>PROG.area=Math.max(PROG.area,1),go:()=>showArea(4)},
+  {id:'verkehr',t:'Verkehrsader',d:'Baue {n} Straßenfelder',n:12,v:()=>PROG.cnt.roads,rw:'Magnetbahn auf Dächern',give:()=>PROG.rail=true,go:()=>setTool('street')},
+  {id:'turm',t:'Wolkenkratzer',d:'Ziehe selbst ein Gebäude auf {n} Etagen',n:16,v:()=>PROG.cnt.tall,rw:'Stil „Pagode“',give:()=>PROG.styles.push(3),go:()=>{setTool('build');state.style=3;press('#sts .st','s',3)}},
+  {id:'bahn',t:'Pendlerlinie',d:'Lege {n} Felder Magnetbahn',n:3,v:()=>PROG.cnt.rails,rw:'Baugebiet 20 × 20',give:()=>PROG.area=2,go:()=>showArea(4)},
+  {id:'kultur',t:'Kulturmeile',d:'Hebe einen Park auf „Monument“',n:1,v:()=>PROG.cnt.monument,rw:'Titel „Stadtplanerin“',give:()=>{}}];
+const IC={gift:'<rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18M12 9v11M12 9c-2-4-6-4-6-1.5S10 9 12 9c2 0 6 .5 6-1.5S14 5 12 9"/>',star:'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',tower:'<path d="M9 21V6l3-3 3 3v15M6 21h12M12 8v1M12 12v1M12 16v1"/>',leaf:'<path d="M5 19c0-8 6-14 14-14 0 8-6 14-14 14zM5 19l8-8"/>',bolt:'<path d="M13 2 5 13h6l-1 9 8-11h-6z"/>',heli:'<circle cx="12" cy="12" r="8"/><path d="M9 8v8M15 8v8M9 12h6"/>',cloud:'<path d="M7 17a4 4 0 1 1 1-7.9A5 5 0 0 1 18 10a3.5 3.5 0 0 1-.5 7z"/>',cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',orbit:'<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>',cubes:'<path d="M4 8l4-2 4 2v5l-4 2-4-2zM12 13l4-2 4 2v5l-4 2-4-2z"/>',crown:'<path d="M4 18h16l1-10-5 4-4-7-4 7-5-4z"/>',stack:'<path d="M4 7l8-4 8 4-8 4zM4 12l8 4 8-4M4 17l8 4 8-4"/>'};
 const ERF=[
-  ['grund','Grundstein','Baue deine erste Etage','star',()=>PROG.cnt.floors>=1],
-  ['hundert','Hochstapler','Baue 100 Etagen','stack',()=>PROG.cnt.floors>=100],
-  ['himmel','Himmelsstürmer','Ein Gebäude mit 18 Etagen','tower',()=>PROG.cnt.tall>=18],
-  ['gaertner','Stadtgärtner','Lege 15 Parkfelder an','leaf',()=>PROG.cnt.parks>=15],
-  ['neon','Neonkönig','Setze 30 Leuchtschilder','bolt',()=>PROG.cnt.signs>=30],
+  ['grund','Grundstein','Baue deine erste Etage','star',()=>PROG.cnt.floors>=1,()=>[PROG.cnt.floors,1]],
+  ['hundert','Hochstapler','Baue 100 Etagen','stack',()=>PROG.cnt.floors>=100,()=>[PROG.cnt.floors,100]],
+  ['himmel','Himmelsstürmer','Ein Gebäude mit 18 Etagen','tower',()=>PROG.cnt.tall>=18,()=>[PROG.cnt.tall,18]],
+  ['gaertner','Stadtgärtner','Lege 15 Parkfelder an','leaf',()=>PROG.cnt.parks>=15,()=>[PROG.cnt.parks,15]],
+  ['neon','Neonkönig','Setze 30 Leuchtschilder','bolt',()=>PROG.cnt.signs>=30,()=>[PROG.cnt.signs,30]],
   ['heli','Landeerlaubnis','Ein Landeplatz auf einem 2×2-Dach','heli',()=>PROG.cnt.heli>=1],
   ['wetter','Wetterfrosch','Drei Wetter gleichzeitig','cloud',()=>Object.values(wth).filter(w=>w.on).length>=3],
   ['foto','Fotograf','Nutze den Fotomodus','cam',()=>PROG.cnt.photo>=1],
   ['rund','Nachtschwärmer','Starte einen Rundflug','orbit',()=>PROG.cnt.orbit>=1],
-  ['stile','Architekt','Baue in allen vier Stilen','cubes',()=>PROG.cnt.styleFloors.every(v=>v>0)],
-  ['buerger','Bürgermeister','Erledige alle Aufträge','crown',()=>AUF.every(a=>PROG.done[a.id])]];
+  ['stile','Architekt','Baue in allen vier Stilen','cubes',()=>PROG.cnt.styleFloors.every(v=>v>0),()=>[PROG.cnt.styleFloors.filter(v=>v>0).length,4]],
+  ['buerger','Bürgermeister','Erledige alle Aufträge','crown',()=>AUF.every(a=>PROG.done[a.id]),()=>[AUF.filter(a=>PROG.done[a.id]).length,AUF.length]]];
 // Fortschritt messen: Unterschied zum letzten Stand, nur Zuwachs zählt
 let progBase=null,progHeli=0;
 const cellSum=c=>({m:c.m,g:c.g,pk:c.g===2&&!(c.m&1)?pkLv(c):-1,sg:c.sg.length+((c.bb||0)>0?1:0),rt:c.rt||0,s:c.s});
@@ -2396,17 +2421,17 @@ function progCommit(){if(!progBase){progReset();return}const C=PROG.cnt;let any=
     if(b.pk>a.pk&&a.pk>=0){C.parkUp+=b.pk-a.pk;if(b.pk>=PKMAX)C.monument=1;any=true}});
   const hc=heliCount();if(hc>progHeli){C.heli++;any=true}progBase=G.map(cellSum);progHeli=hc;if(any){C.actions++;progEval()}}
 const achQ=[];let achBusy=false;
-function achShow(kind,title,text,icon){achQ.push([kind,title,text,icon]);if(!achBusy)achNext()}
-function achNext(){const it=achQ.shift();if(!it){achBusy=false;return}achBusy=true;const[kind,title,text,icon]=it,el=$('#ach');$('#achK').textContent=tr(kind);$('#achT').textContent=tr(title);$('#achD').textContent=text;el.querySelector('svg').innerHTML=IC[icon]||IC.star;
-  el.classList.add('show');sfx('up',6);burst(controls.target.x,controls.target.y+2,controls.target.z,[2.4,.4,1.6],30);setTimeout(()=>{el.classList.remove('show');setTimeout(achNext,450)},3200)}
+function achShow(kind,title,text,icon,go){achQ.push([kind,title,text,icon,go]);if(!achBusy)achNext()}
+function achNext(){const it=achQ.shift();if(!it){achBusy=false;return}achBusy=true;wake();const[kind,title,text,icon,go]=it,el=$('#ach'),gb=$('#achGo');gb.hidden=!go;gb.textContent=tr('Ausprobieren');gb.onclick=()=>{go();sfx('ui');el.classList.remove('show')};$('#achK').textContent=tr(kind);$('#achT').textContent=tr(title);$('#achD').textContent=text;el.querySelector('svg').innerHTML=IC[icon]||IC.star;
+  el.classList.add('show');sfx('up',6);burst(controls.target.x,controls.target.y+2,controls.target.z,[2.4,.4,1.6],30);setTimeout(()=>{el.classList.remove('show');setTimeout(achNext,450)},go?5200:3400)}
 function progEval(){let ch=false;
-  for(const a of AUF){if(PROG.done[a.id]||(a.req&&!PROG.done[a.req]))continue;if(a.v()>=a.n){PROG.done[a.id]=Date.now();a.give();ch=true;achShow('Auftrag erfüllt',a.t,tr('Neu freigeschaltet: {name}',{name:tr(a.rw)}),'crown')}}
+  for(const a of AUF){if(PROG.done[a.id])continue;if(a.v()<a.n)break;PROG.done[a.id]=Date.now();a.give();ch=true;PROG.fresh=true;achShow('Auftrag erfüllt',a.t,tr('Neu freigeschaltet: {name}',{name:tr(a.rw)}),'gift',a.go)}   // der Reihe nach: Fortschritt zählt immer, erfüllt wird nur der aktuelle
   for(const[id,t,d,ic,f]of ERF){if(PROG.ach[id]||!f())continue;PROG.ach[id]=Date.now();ch=true;achShow('Erfolg',t,tr(d),ic)}
   if(ch){progSave();areaFrame();updLocks()}progUI()}
 window.progEval=progEval;
 // Oberfläche
 const goalsEl=$('#goals');let gTab='auf';
-function goalsOpen(o){goalsEl.hidden=!o;$('#bGoals').setAttribute('aria-expanded',String(o));if(o){menuOpen(false);wxOpen(false);progUI();showArea(2.5)}}
+function goalsOpen(o){goalsEl.hidden=!o;document.body.classList.toggle('sheet',o);$('#bGoals').setAttribute('aria-expanded',String(o));if(o){PROG.fresh=false;progSave();menuOpen(false);wxOpen(false);progUI();showArea(2.5)}}
 $('#bGoals').onclick=e=>{e.stopPropagation();goalsOpen(goalsEl.hidden);sfx('ui')};$('#gClose').onclick=()=>goalsOpen(false);
 $('#track').onclick=()=>goalsOpen(true);$('#track').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();goalsOpen(true)}};
 addEventListener('pointerdown',e=>{if(!goalsEl.hidden&&!goalsEl.contains(e.target)&&!e.target.closest('#bGoals,#track'))goalsOpen(false)});
@@ -2415,19 +2440,22 @@ $('#sandbox').onchange=e=>{PROG.sandbox=e.target.checked;progSave();areaFrame();
 const esc=t=>String(t).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 const LOCKI='<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',OPENI='<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>';
 function progUI(){
-  const open=AUF.filter(a=>!PROG.done[a.id]&&(!a.req||PROG.done[a.req])),nDone=AUF.filter(a=>PROG.done[a.id]).length,nAch=ERF.filter(e=>PROG.ach[e[0]]).length;
+  const open=AUF.filter(a=>!PROG.done[a.id]),nDone=AUF.filter(a=>PROG.done[a.id]).length,nAch=ERF.filter(e=>PROG.ach[e[0]]).length;
   $('#aufL').textContent=tr('Aufträge');$('#erfL').textContent=tr('Erfolge');$('#gClose').setAttribute('aria-label',tr('Schließen'));goalsEl.setAttribute('aria-label',tr('Aufträge und Erfolge'));
   $('#aufN').textContent=`${nDone}/${AUF.length}`;$('#erfN').textContent=`${nAch}/${ERF.length}`;
   for(const b of goalsEl.querySelectorAll('[data-gt]'))b.setAttribute('aria-selected',String(b.dataset.gt===gTab));
   $('#sandbox').checked=PROG.sandbox;$('#sbT').textContent=tr('Freies Bauen');$('#sbS').textContent=tr('Alles frei, kein Baugebiet – Aufträge zählen weiter');
-  const card=a=>{const v=Math.min(a.v(),a.n),done=!!PROG.done[a.id],wait=a.req&&!PROG.done[a.req];
-    return`<div class="card${done?' done':''}${wait?' wait':''}"><div class="ct"><b>${esc(tr(a.t))}</b><span class="pv">${done?esc(tr('Erledigt')):wait?'':`${v} / ${a.n}`}</span></div><p>${esc(wait?tr('Folgt nach „{name}“',{name:tr(AUF.find(x=>x.id===a.req).t)}):tr(a.d,{n:a.n}))}</p>${wait||done?'':`<div class="bar"><i style="width:${(v/a.n*100).toFixed(0)}%"></i></div>`}<span class="rw">${done?OPENI:LOCKI}${esc(tr(a.rw))}</span></div>`};
-  if(gTab==='auf'){const act=AUF.filter(a=>!PROG.done[a.id]&&!(a.req&&!PROG.done[a.req])),wait=AUF.filter(a=>!PROG.done[a.id]&&a.req&&!PROG.done[a.req]),done=AUF.filter(a=>PROG.done[a.id]);
-    $('#gList').innerHTML=(act.length?`<p class="gsec">${esc(tr('Aktiv'))}</p>`+act.map(card).join(''):`<p class="gsec">${esc(tr('Alle Aufträge erledigt'))}</p>`)+wait.map(card).join('')+(done.length?`<p class="gsec">${esc(tr('Erledigt'))}</p>`+done.map(card).join(''):'')}
-  else $('#gList').innerHTML='<div class="badges">'+ERF.map(([id,t,d,ic])=>`<div class="badge${PROG.ach[id]?' got':''}"><i><svg viewBox="0 0 24 24">${IC[ic]}</svg></i><div><b>${esc(tr(t))}</b><span>${esc(tr(d))}</span></div></div>`).join('')+'</div>';
+  const GIFT=`<svg viewBox="0 0 24 24">${IC.gift}</svg>`,card=(a,kind)=>{const v=Math.min(a.v(),a.n);
+    if(kind==='main')return`<div class="card main"><small class="ck">${esc(tr('Aktueller Auftrag'))}</small><div class="ct"><b>${esc(tr(a.t))}</b><span class="pv">${v} / ${a.n}</span></div><p>${esc(tr(a.d,{n:a.n}))}</p><div class="bar"><i style="width:${(v/a.n*100).toFixed(0)}%"></i></div><span class="rw">${GIFT}${esc(tr(a.rw))}</span></div>`;
+    if(kind==='next')return`<div class="card wait"><div class="ct"><b>${esc(tr(a.t))}</b><span class="pv">${v} / ${a.n}</span></div><span class="rw">${GIFT}${esc(tr(a.rw))}</span></div>`;
+    return`<div class="card done"><div class="ct"><b>${esc(tr(a.t))}</b><span class="pv">✓</span></div><span class="rw">${GIFT}${esc(tr(a.rw))}</span></div>`};
+  if(gTab==='auf'){const act=open[0],next=open.slice(1),done=AUF.filter(a=>PROG.done[a.id]);
+    $('#gList').innerHTML=(act?card(act,'main'):`<div class="card main"><b>${esc(tr('Alle Aufträge erledigt'))}</b></div>`)+`<p class="gnote">${esc(tr('Es zählt nur, was du selbst baust. Fortschritt für spätere Aufträge sammelst du schon jetzt.'))}</p>`+
+      (next.length?`<p class="gsec">${esc(tr('Danach'))}</p>`+next.map(a=>card(a,'next')).join(''):'')+(done.length?`<details class="gdone"><summary class="gsec">${esc(tr('Erledigt'))} · ${done.length}</summary>${done.map(a=>card(a,'done')).join('')}</details>`:'')}
+  else $('#gList').innerHTML='<div class="badges">'+ERF.map(([id,t,d,ic,,pr])=>{const got=!!PROG.ach[id],pv=!got&&pr?pr():null;return`<div class="badge${got?' got':''}"><i><svg viewBox="0 0 24 24">${IC[ic]}</svg></i><div><b>${esc(tr(t))}</b><span>${esc(tr(d))}</span>${pv?`<em><u style="width:${Math.min(100,pv[0]/pv[1]*100).toFixed(0)}%"></u></em>`:''}</div></div>`}).join('')+'</div>';
   const cur=open[0],tk=$('#track');tk.hidden=!cur||document.body.classList.contains('photo');
-  if(cur){const v=Math.min(cur.v(),cur.n);$('#trT').textContent=tr(cur.t);$('#trB').style.width=(v/cur.n*100)+'%';$('#trV').textContent=`${v}/${cur.n}`;tk.title=tr(cur.d,{n:cur.n})+' → '+tr(cur.rw)}
-  $('#goalN').textContent=open.length?String(open.length):'';$('#bGoals').title=tr('Aufträge und Erfolge (J)');$('#bGoals').setAttribute('aria-label',tr('Aufträge und Erfolge'))}
+  if(cur){const v=Math.min(cur.v(),cur.n);$('#trK').textContent=tr('Auftrag');$('#trT').textContent=tr(cur.t);$('#trB').style.width=(v/cur.n*100)+'%';$('#trV').textContent=`${v}/${cur.n}`;tk.title=tr(cur.d,{n:cur.n})+' → '+tr(cur.rw)}
+  $('#goalN').textContent=PROG.fresh?'!':'';$('#bGoals').classList.toggle('pulse',!!PROG.fresh);$('#bGoals').title=tr('Aufträge und Erfolge (J)');$('#bGoals').setAttribute('aria-label',tr('Aufträge und Erfolge'))}
 function updLocks(){for(const b of document.querySelectorAll('#sts .st')){const st=+b.dataset.s;b.classList.toggle('locked',st>=0&&!styleOK(st));b.title=st>=0&&!styleOK(st)?tr('Gesperrt'):''}
   if(state.style>=0&&!styleOK(state.style)){state.style=-1;press('#sts .st','s',-1)}}
 areaFrame();updLocks();
