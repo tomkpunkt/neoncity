@@ -202,12 +202,6 @@ body.idle .ach.show{opacity:1;pointer-events:auto}
 .ach small{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#ffb3cb}
 .ach b{display:block;font-size:17px;color:#fff}
 .ach span{display:block;font-size:13px;color:var(--mut)}
-.wish{position:fixed;z-index:3;display:flex;align-items:center;gap:8px;transform:translate(-50%,-100%);padding:6px 11px;border-radius:12px 12px 12px 3px;background:var(--pan2);border:1px solid rgba(22,230,255,.6);color:#dffcff;font-size:13px;font-weight:600;white-space:nowrap;box-shadow:0 0 16px rgba(22,230,255,.35)}
-.wish[hidden]{display:none}
-.wish button{height:26px;padding:0 10px;border-radius:8px;border:1px solid var(--cy);background:rgba(22,230,255,.18);color:#fff;font-size:12px;font-weight:600;cursor:pointer}
-.wish.ok button{display:none}
-.wish.ok{border-color:var(--mag);color:#ffd1e0;box-shadow:0 0 18px rgba(255,42,109,.5)}
-body.photo .wish,body.idle .wish{display:none}
 .st.locked{opacity:.55;border-style:dashed}
 .st.locked::after{content:'';display:inline-block;width:9px;height:9px;margin-left:6px;border:1.6px solid currentColor;border-radius:2px;border-top-width:3px;vertical-align:-1px}
 @media (max-width:760px){.track{position:fixed;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 154px);max-width:none;width:auto;margin:0;padding:6px 10px}.track b{font-size:14px}.track i{flex:1}.toast{top:calc(max(12px,env(safe-area-inset-top)) + 206px)!important}.goals{left:0;right:0;bottom:0;top:auto;width:auto;max-height:46dvh;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)}body.sheet .dock{opacity:0;pointer-events:none}.badges{grid-template-columns:1fr}.track{max-width:calc(100vw - 28px)}.ach{top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 130px)}}
@@ -418,8 +412,8 @@ const english={
   "Es zählt nur, was du selbst baust. Fortschritt für spätere Aufträge sammelst du schon jetzt.": "Only what you build yourself counts. Progress for later contracts is already collected.",
   "Ziehe selbst ein Gebäude auf {n} Etagen": "Raise a building to {n} floors yourself",
   "Von dir gebaut: {f} Etagen · {p} Parkfelder · {s} Schilder · {r} Straßen": "Built by you: {f} floors · {p} park tiles · {s} signs · {r} roads",
-  "{w} Wünsche erfüllt": "{w} wishes granted","Hier fehlt Grün!": "This place needs green!","Mehr Licht hier!": "More light here!","Wir brauchen Wohnungen!": "We need homes!","Eine Straße wäre gut!": "A road would be nice!","Danke!": "Thanks!",
-  "Zuhörerin": "Good listener","{n} von {m} erledigt": "{n} of {m} done","{n} von {m} erreicht": "{n} of {m} earned","Auftrag {n} von {m}": "Contract {n} of {m}","fast geschafft!": "almost there!","Los": "Go","{n} von dir": "{n} by you","Von dir gebaut": "Built by you","Erfülle 5 Wünsche aus dem Stadtgeflüster": "Grant 5 wishes from the city whispers"
+  "Danke!": "Thanks!",
+  "{n} von {m} erledigt": "{n} of {m} done","{n} von {m} erreicht": "{n} of {m} earned","Auftrag {n} von {m}": "Contract {n} of {m}","fast geschafft!": "almost there!","Los": "Go","{n} von dir": "{n} by you","Von dir gebaut": "Built by you",
 };
 const languageKey='neonstadt-language';
 let language=/^de(?:-|$)/i.test(navigator.language)?'de':'en';
@@ -507,7 +501,6 @@ window.addEventListener('error',e=>{
   <label class="gfoot"><input type="checkbox" id="sandbox"><span><span id="sbT">Freies Bauen</span><small id="sbS">Alles frei, kein Baugebiet – Aufträge zählen weiter</small></span></label>
 </aside>
 <div class="ui ach" id="ach" role="status" aria-live="polite"><i><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4"/></svg></i><div><small id="achK">Erfolg</small><b id="achT"></b><span id="achD"></span></div><button class="btn pri" id="achGo" hidden>Ausprobieren</button></div>
-<div class="wish" id="wish" hidden><span id="wishT"></span><button id="wishGo">Los</button></div>
 <div class="ui hint" id="hint"></div>
 <div class="ui toast" id="toast" role="status" aria-live="polite"></div>
 <div class="lbl" id="lbl"></div>
@@ -1314,6 +1307,9 @@ function building(c,i,j,ci,scr,slots=[]){
     const wf=.84+bHash(ci,2)*.16,hf=.86+bHash(ci,3)*.18;   // Fensterbreite und -höhe je Gebäude
     for(let d=0;d<4;d++){if(nb[d])continue;const[px,pz,fw]=faceSpan(ci,k,d,x,z,x0,x1,z0,z1,shp);if(fw<.12)continue;
       if(scr&&scr.d===d&&k>=scr.L&&k<scr.L+3)continue;
+      if(SKYF.has(ci*100+k*4+d)){STAT.tuer++;onFace(B.dark,d,px,pz,0,y0+.29,.006,.58,.54,.014,DARK2,ci);   // Anschluss einer Verbindungsröhre: Tür statt Fenster, so breit und hoch wie die Röhre
+        for(const s of[-1,1]){onFace(B.dark,d,px,pz,s*.123,y0+.27,.014,.24,.46,.008,mul(F,.5),ci);onFace(winB,d,px,pz,s*.123,y0+.36,.019,.17,.18,1,wcol(st,.05),ci)}
+        onFace(B.glow,d,px,pz,0,y0+.555,.016,.52,.012,.01,mul(Gl,1.4),ci);continue}
       if(k===0){const g0=at(i+DX[d],j+DZ[d]);if(!(isWalk(g0)||isPk(g0)))onFace(B.conc,d,px,pz,0,y0+.035,.014,fw+.024,.07,.034,mul(concCol(F),.72),ci)}   // Sockel zum Boden
       {const n=at(i+DX[d],j+DZ[d]),fwl=k>0&&st!==3&&n&&n.m&&topOf(n.m)<=k&&(n.s!==st||n.c!==c.c)&&bHash(ci,30+d)<.5;   // Brandwand über einem niedrigeren fremden Nachbarn
         if(fwl&&n.s!==3&&st!==2)onFace(B.dark,d,px,pz,fw*.46,y0+H/2,.05,.022,H,.022,DARK,ci);   // Fallrohr läuft bis zum Dach (schmaler Quader, 2,2 cm: wirkt wie ein Rohr, ein Viertel der Dreiecke eines Zylinders)
@@ -1365,10 +1361,11 @@ function passage(c,i,j,ci,F,Gl){const x=wx(i),z=wz(j),e=.5-GAP-.05;
   for(let d=0;d<4;d++)if(isWalk(at(i+DX[d],j+DZ[d])))B.arch.add(x+DX[d]*(.5-GAP),D,z+DZ[d]*(.5-GAP),1,1,1,d%2===0?Math.PI/2:0,mul(Gl,2.2),ci)}
 // Hubschrauber-Landeplatz nur auf 2×2 gleich hohen Flachdächern desselben Gebäudes (8,5 m Platte über die Mitte des Quadrats)
 const HELI=new Map(),HPAD=[2.2,2,1.6];   // Zelle → Ankerzelle (links oben) des Landeplatzes
-function prepHeli(){HELI.clear();for(let j=0;j<N-1;j++)for(let i=0;i<N-1;i++){const cs=[ix(i,j),ix(i+1,j),ix(i,j+1),ix(i+1,j+1)],a=G[cs[0]];
-    if(!a.m||a.s===3||a.rt)continue;const tp=topOf(a.m);if(tp<5)continue;const pr=a.s===0&&tp>=7?.5:.75;   // Konzern ab 7 Etagen: seltener Landeplatz, damit Kronen bleiben
+function prepHeli(){HELI.clear();const usedB=new Set();   // höchstens ein Landeplatz je Gebäude
+  for(let j=0;j<N-1;j++)for(let i=0;i<N-1;i++){const cs=[ix(i,j),ix(i+1,j),ix(i,j+1),ix(i+1,j+1)],a=G[cs[0]];
+    if(!a.m||a.s===3||a.rt)continue;const tp=topOf(a.m);if(tp<5||usedB.has(BID[cs[0]]))continue;const pr=a.s===0&&tp>=7?.5:.75;   // Konzern ab 7 Etagen: seltener Landeplatz, damit Kronen bleiben
     let tower=false;for(let b=j-1;b<=j+2&&!tower;b++)for(let c2=i-1;c2<=i+2;c2++){const n=at(c2,b);if(n&&n.m&&(topOf(n.m)>tp+2||n.s===3&&topOf(n.m)>=tp-1)){tower=true;break}}if(tower)continue;   // kein Landeplatz direkt neben einem viel höheren Turm
-    if(cs.every(n=>{const c=G[n];return!HELI.has(n)&&c.m&&!c.rt&&same(c,a)&&topOf(c.m)===tp&&!(c.bb>0)})&&hash(i,j,77)<pr)cs.forEach(n=>HELI.set(n,cs[0]))}}
+    if(cs.every(n=>{const c=G[n];return!HELI.has(n)&&c.m&&!c.rt&&same(c,a)&&topOf(c.m)===tp&&!(c.bb>0)})&&hash(i,j,77)<pr){cs.forEach(n=>HELI.set(n,cs[0]));usedB.add(BID[cs[0]])}}}
 // Krone nur auf Konzern-Türmen ab 7 Etagen ohne Dachgarten, Landeplatz, Werbetafel oder Eckform; gleich hohe Nachbarn desselben Gebäudes werden genauso geprüft
 const crownable=(n,ni)=>!!n&&n.m&&n.s===0&&topOf(n.m)>=7&&!n.rt&&!HELI.has(ni)&&!(n.bb>0)&&!(n.cn&&n.cn.some(v=>v));
 const LEDC=[[.3,2.6,.6],[2.6,1.3,.2],[2.6,.25,.2],[.4,1.6,2.6]],LIDC=[[.3,.3,.32],[.2,.22,.25],[.33,.3,.25],[.16,.18,.22]];   // Klimagerät: LED-Farben, Deckeltöne
@@ -1550,14 +1547,18 @@ function signs(c,i,j,ci,Gl,slots){
     B.sign.add(sx+TX[d]*.017,cy,sz+TZ[d]*.017,wdt,sh,1,r1,col,ci,ATL_V[e%16]);B.sign.add(sx-TX[d]*.017,cy,sz-TZ[d]*.017,wdt,sh,1,r1+Math.PI,col,ci,ATL_V[e%16]);
     B.glow.add(bx+DX[d]*(co+wdt/2+.01),cy,bz+DZ[d]*(co+wdt/2+.01),.035,sh+.05,.014,DROT[d],mul(col,.8),ci);
     const arm=co-wdt/2+.02;for(const s of[-1,1])B.dark.add(bx+DX[d]*arm/2,cy+s*(sh/2-.05),bz+DZ[d]*arm/2,.02,.02,arm,DROT[d],DARK,ci)}}
-function skywalks(){for(let j=0;j<N;j++)for(let i=0;i<N;i++){const A=G[ix(i,j)],ta=topOf(A.m);if(ta<4)continue;
+const SKYL=[],SKYF=new Set();   // Verbindungsröhren vorab: building() setzt an beiden Enden eine Tür statt Fenstern
+function prepSky(){SKYL.length=0;SKYF.clear();for(let j=0;j<N;j++)for(let i=0;i<N;i++){const A=G[ix(i,j)],ta=topOf(A.m);if(ta<4)continue;
   for(const d of[0,1])for(let L=2;L<=3;L++){const Bc=at(i+DX[d]*L,j+DZ[d]*L);if(!Bc||topOf(Bc.m)<4)continue;if(hash(i,j,d*5+L,33)>.55)break;
     const lmax=Math.min(ta,topOf(Bc.m))-2;if(lmax<2)break;const k=2+Math.floor(hash(i,j,d,34)*(lmax-1));if(!hasF(A,k)||!hasF(Bc,k))break;let ok=true;
     for(let t=1;t<L;t++)for(const kk of[k-1,k,k+1])if(occ(i+DX[d]*t,j+DZ[d]*t,kk))ok=false;if(!ok)break;
+    const bi=i+DX[d]*L,bj=j+DZ[d]*L;if(extents(A,i,j,k).shp.some(v=>v)||extents(Bc,bi,bj,k).shp.some(v=>v))break;   // nicht an Etagen mit Eckform
+    SKYL.push([i,j,d,L,k]);SKYF.add(ix(i,j)*100+k*4+d);SKYF.add(ix(bi,bj)*100+k*4+(d+2)%4);break}}}
+function skywalks(){for(const[i,j,d,L,k]of SKYL){const A=G[ix(i,j)];
     const len=L-1+2*GAP,mx=wx(i)+DX[d]*L/2,mz=wz(j)+DZ[d]*L/2,y=D+k*H,ci=ix(i,j),Gl=PG[A.c],X=d===0;
     B.dark.add(mx,y+.02,mz,X?len:.54,.04,X?.54:len,0,DARK2,ci);B.glass.add(mx,y+.04+.25,mz,X?len:.5,.5,X?.5:len,0,GLASS,ci);
     for(const s of[-1,1])B.glow.add(mx+(X?0:s*.25),y+.045,mz+(X?s*.25:0),X?len:.012,.012,X?.012:len,0,mul(Gl,2),ci);
-    B.glow.add(mx,y+.55,mz,X?len:.02,.01,X?.02:len,0,mul(Gl,1.2),ci);break}}}
+    B.glow.add(mx,y+.55,mz,X?len:.02,.01,X?.02:len,0,mul(Gl,1.2),ci)}}
 function cables(){for(let j=0;j<N;j++)for(let i=0;i<N;i++){const A=G[ix(i,j)];if(topOf(A.m)<2)continue;
   for(const d of[0,1]){const Bc=at(i+DX[d]*2,j+DZ[d]*2);if(!Bc||topOf(Bc.m)<2)continue;if(!(A.s>=2||Bc.s>=2)||hash(i,j,d,35)>.45)continue;
     const tm=Math.min(topOf(A.m),topOf(Bc.m)),y=D+tm*H-.14,lvl=tm-1;if(!hasF(A,lvl)||!hasF(Bc,lvl)||occ(i+DX[d],j+DZ[d],lvl)||occ(i+DX[d],j+DZ[d],lvl-1))continue;
@@ -1604,7 +1605,7 @@ function overhangs(){portals.clear();const bot=new Map();
     const t=dist.get(key),p=par.get(key),out=(p+2)%4;let n=t,a=i,b=j;
     for(;;){const ni=a+DX[out],nj=b+DZ[out];if(!inb(ni,nj)||dist.get(ix(ni,nj)*32+k)!==n+1)break;n++;a=ni;b=nj}
     if(n===1)bracket(i+DX[p],j+DZ[p],k,out,c.s,PF[c.c],PG[c.c],ci);else if(t>=2&&(n-t)%2===0)supportAt(c,i,j,ci,k)}}
-const CANV=new Set(),PRE=new Map(),STAT={brandwand:0,kran:0};   // STAT: Zähler für den Smoke-Test
+const CANV=new Set(),PRE=new Map(),STAT={brandwand:0,kran:0,tuer:0};   // STAT: Zähler für den Smoke-Test
 function prepSigns(){CANV.clear();PRE.clear();for(let j=0;j<N;j++)for(let i=0;i<N;i++){const ci=ix(i,j),c=G[ci];if(!c.m)continue;   // Schilder vorab: Leinwände belegen Fassaden auch auf Nachbarfeldern
     const scr=facadeScreen(c,i,j),slots=signSlots(c,i,j,ci,scr);PRE.set(ci,{scr,slots});
     for(const S of slots)if(S.canvas&&signFits(i,j,S.d,S.L,S.sw,S.shh))for(let t=0;t<S.sw;t++){const a=i+TX[S.d]*t,b=j+TZ[S.d]*t;if(!inb(a,b))continue;for(let k=S.L;k<S.L+S.shh;k++)CANV.add(ix(a,b)*100+k*4+S.d)}}
@@ -1613,7 +1614,7 @@ function prepSigns(){CANV.clear();PRE.clear();for(let j=0;j<N;j++)for(let i=0;i<
         for(let b=j-2;b<=j+2&&!dup;b++)for(let a=i-2;a<=i+2;a++){const o=inb(a,b)&&PRE.get(ix(a,b));if(o&&o!==own&&o.slots.some(T=>!T.canvas&&T.e%16===S.e%16)){dup=true;break}}
         if(!dup)break;S.e=(S.e+1+t)%16}}}}
 function buildAll(){
-  for(const k in B)B[k].reset();for(const k in AUX)AUX[k].length=0;prepBID();CROWN.clear();prepFills();prepHeli();prepSigns();STAT.brandwand=STAT.kran=0;let floors=0,tallest=0;
+  for(const k in B)B[k].reset();for(const k in AUX)AUX[k].length=0;prepBID();CROWN.clear();prepFills();prepHeli();prepSigns();prepSky();STAT.brandwand=STAT.kran=STAT.tuer=0;let floors=0,tallest=0;
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){const ci=ix(i,j),c=G[ci];if(!c.g&&!c.m)continue;if(isLand(c))deck(c,i,j,ci);
     if(isRoad(c))roadCell(c,i,j,ci);else if(isPlz(c))plazaCell(c,i,j,ci);else if(isPk(c))parkCell(c,i,j,ci);
     if(c.m){const{scr,slots}=PRE.get(ci);building(c,i,j,ci,scr,slots);if(scr)drawScreen(c,i,j,ci,scr);signs(c,i,j,ci,PG[c.c],slots);floors+=pc(c.m);const tp=topOf(c.m);tallest=Math.max(tallest,tp);AUX.lights.push([ci,tp])}}
@@ -2521,7 +2522,7 @@ addEventListener('keyup',e=>{keys.delete(e.key.toLowerCase());if(e.key==='Shift'
 addEventListener('blur',()=>keys.clear());
 // ============================================================ Fortschritt: Aufträge, Freischaltungen, Erfolge, Baugebiet
 const LSPR='neonstadt-prog',AREA=[14,18,20];
-const PROG={area:0,styles:[1,2],park:2,rail:false,sandbox:false,done:{},ach:{},cnt:{floors:0,parks:0,roads:0,signs:0,rails:0,parkUp:0,monument:0,tall:0,heli:0,photo:0,orbit:0,actions:0,wishes:0,styleFloors:[0,0,0,0]}};
+const PROG={area:0,styles:[1,2],park:2,rail:false,sandbox:false,done:{},ach:{},cnt:{floors:0,parks:0,roads:0,signs:0,rails:0,parkUp:0,monument:0,tall:0,heli:0,photo:0,orbit:0,actions:0,styleFloors:[0,0,0,0]}};
 try{const sv=JSON.parse(localStorage.getItem(LSPR)||'null');if(sv){const{cnt,...rest}=sv;Object.assign(PROG,rest);Object.assign(PROG.cnt,cnt||{})}}catch(e){}
 function progSave(){try{localStorage.setItem(LSPR,JSON.stringify(PROG))}catch(e){}}
 const cloneCell=c=>({...c,sg:c.sg.slice(),cn:c.cn?c.cn.slice():undefined});
@@ -2563,7 +2564,6 @@ const ERF=[
   ['wetter','Wetterfrosch','Drei Wetter gleichzeitig','cloud',()=>Object.values(wth).filter(w=>w.on).length>=3],
   ['foto','Fotograf','Nutze den Fotomodus','cam',()=>PROG.cnt.photo>=1],
   ['rund','Nachtschwärmer','Starte einen Rundflug','orbit',()=>PROG.cnt.orbit>=1],
-  ['zuhoer','Zuhörerin','Erfülle 5 Wünsche aus dem Stadtgeflüster','star',()=>(PROG.cnt.wishes||0)>=5,()=>[PROG.cnt.wishes||0,5]],
   ['stile','Architekt','Baue in allen vier Stilen','cubes',()=>PROG.cnt.styleFloors.every(v=>v>0),()=>[PROG.cnt.styleFloors.filter(v=>v>0).length,4]],
   ['buerger','Bürgermeister','Erledige alle Aufträge','crown',()=>AUF.every(a=>PROG.done[a.id]),()=>[AUF.filter(a=>PROG.done[a.id]).length,AUF.length]]];
 // Fortschritt messen: Unterschied zum letzten Stand, nur Zuwachs zählt
@@ -2588,18 +2588,6 @@ function progEval(){let ch=false;
   for(const[id,t,d,ic,f]of ERF){if(PROG.ach[id]||!f())continue;PROG.ach[id]=Date.now();ch=true;achShow('Erfolg',t,tr(d),ic)}
   if(ch){progSave();areaFrame();updLocks()}progUI()}
 window.progEval=progEval;window.PROG=PROG;
-// Stadtgeflüster: ab und zu äußert ein Passant einen kleinen Wunsch; wer ihn bald erfüllt, sammelt Wünsche (Erfolg „Zuhörerin“)
-const WISH=[['parks','Hier fehlt Grün!'],['signs','Mehr Licht hier!'],['floors','Wir brauchen Wohnungen!'],['roads','Eine Straße wäre gut!']];
-let wish=null,wishT=14;
-function wishTick(dt){const el=$('#wish');if(wish){wish.t-=dt;const p=peds[wish.pi];if(!p||wish.t<=0||PROG.sandbox&&false){el.hidden=true;wish=null;wishT=45+Math.random()*30;return}
-    if(PROG.cnt[wish.k]>wish.v0&&!wish.ok){wish.ok=true;wish.t=Math.min(wish.t,2.5);PROG.cnt.wishes=(PROG.cnt.wishes||0)+1;el.classList.add('ok');$('#wishT').textContent=tr('Danke!');sfx('up',5);progSave();progEval()}
-    const a=walkGraph.get(p.node),b=p.edge?walkGraph.get(p.edge.to):a;if(!a){el.hidden=true;wish=null;return}const x=a.x+(b.x-a.x)*p.t,z=a.z+(b.z-a.z)*p.t,v=new THREE.Vector3(x,D+.5,z).project(camera);
-    el.hidden=v.z>1||Math.abs(v.x)>1||Math.abs(v.y)>1;el.style.left=((v.x+1)/2*innerWidth)+'px';el.style.top=((1-v.y)/2*innerHeight)+'px';return}
-  wishT-=dt;if(wishT>0||!peds.length||gest||!goalsEl.hidden)return;
-  // ein Passant in der Bildmitte, Wunsch passend zum aktuellen Auftrag
-  let best=-1,bd=.5;peds.forEach((p,n)=>{const a=walkGraph.get(p.node);if(!a)return;const v=new THREE.Vector3(a.x,D+.4,a.z).project(camera);const d=Math.hypot(v.x,v.y);if(v.z<1&&d<bd){bd=d;best=n}});
-  if(best<0){wishT=8;return}const cur=AUF.find(a=>!PROG.done[a.id]),pref={gruen:'parks',licht:'signs',wohn:'floors',verkehr:'roads'}[cur?.id],w=WISH.find(x=>x[0]===pref)||WISH[(Math.random()*WISH.length)|0];
-  wish={pi:best,k:w[0],v0:PROG.cnt[w[0]],t:16,ok:false};const el2=$('#wish');el2.classList.remove('ok');$('#wishT').textContent=tr(w[1]);const wg=$('#wishGo');wg.textContent=tr('Los');wg.onclick=()=>{setTool({parks:'park',signs:'neon',floors:'build',roads:'street'}[w[0]]);sfx('ui')}}
 function suggest(t){document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('suggest',!!t&&b.dataset.t===t&&state.tool!==t))}
 // Oberfläche
 const goalsEl=$('#goals');let gTab='auf';
@@ -2622,7 +2610,7 @@ function progUI(){
     if(kind==='main')return`<div class="card main"><small class="ck">${esc(tr('Auftrag {n} von {m}',{n:AUF.indexOf(a)+1,m:AUF.length}))}${v/a.n>=.75?' · '+esc(tr('fast geschafft!')):''}</small><div class="ct"><b>${esc(tr(a.t))}</b><span class="pv">${v} / ${a.n}</span></div><p>${esc(tr(a.d,{n:a.n}))}</p><div class="bar"><i style="width:${(v/a.n*100).toFixed(0)}%"></i></div><span class="rw">${GIFT}${esc(tr(a.rw))}</span><button class="trgo cgo" data-tool="${a.tool}">${esc(tr('Los'))}</button></div>`;
     if(kind==='next')return`<div class="card wait"><div class="ct"><b>${esc(tr(a.t))}</b><span class="pv">${v} / ${a.n}</span></div>${v?`<div class="bar"><i style="width:${(v/a.n*100).toFixed(0)}%"></i></div>`:''}<span class="rw">${GIFT}${esc(tr(a.rw))}</span></div>`;
     return`<div class="card done"><div class="ct"><b>${esc(tr(a.t))}</b><span class="pv">✓</span></div><span class="rw">${GIFT}${esc(tr(a.rw))}</span></div>`};
-  const own=`<p class="gown">${esc(tr('Von dir gebaut: {f} Etagen · {p} Parkfelder · {s} Schilder · {r} Straßen',{f:PROG.cnt.floors,p:PROG.cnt.parks,s:PROG.cnt.signs,r:PROG.cnt.roads}))}${PROG.cnt.wishes?' · '+esc(tr('{w} Wünsche erfüllt',{w:PROG.cnt.wishes})):''}</p>`;
+  const own=`<p class="gown">${esc(tr('Von dir gebaut: {f} Etagen · {p} Parkfelder · {s} Schilder · {r} Straßen',{f:PROG.cnt.floors,p:PROG.cnt.parks,s:PROG.cnt.signs,r:PROG.cnt.roads}))}</p>`;
   if(gTab==='auf'){const act=open[0],next=open.slice(1),done=AUF.filter(a=>PROG.done[a.id]);
     $('#gList').innerHTML=own+(act?card(act,'main'):`<div class="card main"><b>${esc(tr('Alle Aufträge erledigt'))}</b></div>`)+`<p class="gnote">${esc(tr('Es zählt nur, was du selbst baust. Fortschritt für spätere Aufträge sammelst du schon jetzt.'))}</p>`+
       (next.length?`<p class="gsec">${esc(tr('Danach'))}</p>`+next.map(a=>card(a,'next')).join(''):'')+(done.length?`<details class="gdone"><summary class="gsec">${esc(tr('Erledigt'))} · ${done.length}</summary>${done.map(a=>card(a,'done')).join('')}</details>`:'')}
@@ -2649,7 +2637,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;UT.val
   if(faceHL.visible){if((!hoverXY||state.tool!=='neon'||gest)&&!(gest&&gest.kind==='sign'))neonAim(null);else aimMat.opacity=.8+.2*Math.sin(T*7)}
   if(hl.count)hlMat.opacity=.3+.12*Math.sin(T*5);
   if(areaLine.visible){areaFlash=Math.max(0,areaFlash-dt);areaMat.opacity=.22+.08*Math.sin(T*2)+Math.min(1,areaFlash)*.6*(.6+.4*Math.sin(T*14))}
-  updCars(dt);updGCars(dt);updPeds(dt);wishTick(dt);updSparks(dt);updTrains(dt);
+  updCars(dt);updGCars(dt);updPeds(dt);updSparks(dt);updTrains(dt);
   if(updWeather(dt)||atmoDirty){atmoDirty=false;computeAP();applyAP()}
   matBlink.color.setScalar(Math.sin(T*2.6)>.55?1:.08);matSign.color.setScalar(.93+.07*Math.sin(T*1.7)*(Math.random()<.02?-6:1));
   for(let a=0;a<3;a++){const ph=T/7+a*.33,f=ph%1,id=(Math.floor(ph)*3+a*2)%6;if(matAd[a].map!==tex.ads[id])matAd[a].map=tex.ads[id];matAd[a].color.setScalar(f<.04?(Math.random()<.5?2.2:.25):1);
@@ -2665,7 +2653,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;UT.val
   requestAnimationFrame(frame)}
 requestAnimationFrame(t=>{last=t;frame(t);const l=$('#load');l.style.opacity='0';setTimeout(()=>l.remove(),900)});
 window.NEON={renderer,   // renderer: für tests/metriken.py (Draw-Calls, Dreiecke)
-  STAT,get crowns(){return CROWN.size},gcarList:gcars,wishNow:()=>{wishT=0},PROG,progEval,progReset,progCommit,inArea,get heliPads(){return[...new Set(HELI.values())].length},trains,signCover,wideOf,faceHL,setHour,setWeather,nextDaytime,wth,get hour(){return hour},AP,idleState:()=>({idle,mouseXY,over:overUI(),can:canIdle()}),roadAxis,roadKind,setPullMode,killIntro,get G(){return G},set G(v){G=v},rebuild,snap,load,restore,pick,makePlan,apply,setTool,generate,state,STATS,B,undo,redo,rectPlan,extrude,pullApply,regionOf,topRegion,botRegion,sideRegion,project,setQuality,setTilt,camera,controls,hl,keys,KV,topOf,rng,segOf,get tiltOn(){return tiltOn},get gcars(){return gcars.length},get T(){return T}};
+  STAT,get crowns(){return CROWN.size},skyList:SKYL,gcarList:gcars,PROG,progEval,progReset,progCommit,inArea,get heliPads(){return[...new Set(HELI.values())].length},trains,signCover,wideOf,faceHL,setHour,setWeather,nextDaytime,wth,get hour(){return hour},AP,idleState:()=>({idle,mouseXY,over:overUI(),can:canIdle()}),roadAxis,roadKind,setPullMode,killIntro,get G(){return G},set G(v){G=v},rebuild,snap,load,restore,pick,makePlan,apply,setTool,generate,state,STATS,B,undo,redo,rectPlan,extrude,pullApply,regionOf,topRegion,botRegion,sideRegion,project,setQuality,setTilt,camera,controls,hl,keys,KV,topOf,rng,segOf,get tiltOn(){return tiltOn},get gcars(){return gcars.length},get T(){return T}};
 }
 </script>
 <script>setTimeout(function(){var l=document.getElementById('load');if(l&&!window.NEON){document.getElementById('loadP').textContent=tr('three.js konnte nicht geladen werden. Prüfe die Verbindung und lade die Seite neu.');}},15000);</script>

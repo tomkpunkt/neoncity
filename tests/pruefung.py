@@ -250,6 +250,13 @@ def desktop(p):
     einzeln = pg.evaluate(LEER + ";(()=>{for(let n=0;n<6;n++)NEON.G[42+n*3]={g:0,m:(1<<12)-1,s:0,c:0,sg:[]};NEON.rebuild();return NEON.heliPads})()")
     quadrate = pg.evaluate(LEER + ";(()=>{for(const[i0,j0]of[[1,1],[5,1],[9,1],[13,1],[1,6],[5,6],[9,6],[13,6]])for(const[a,b]of[[0,0],[1,0],[0,1],[1,1]])NEON.G[(j0+b)*20+i0+a]={g:0,m:(1<<10)-1,s:0,c:1,sg:[]};NEON.rebuild();return NEON.heliPads})()")
     pruefe('Landeplatz nur auf 2×2-Dächern', einzeln == 0 and 3 <= quadrate <= 8, f'einzeln {einzeln}, 2×2-Quadrate {quadrate} von 8')
+    # höchstens ein Landeplatz je Gebäude: 2×4-Block gleichen Stils und gleicher Farbe gegenüber zwei getrennten 2×2-Blöcken
+    ein_gebaeude = pg.evaluate(LEER + ";(()=>{for(let b=0;b<4;b++)for(let a=0;a<2;a++)NEON.G[(3+b)*20+3+a]={g:0,m:(1<<6)-1,s:1,c:1,sg:[]};NEON.rebuild();return NEON.heliPads})()")
+    zwei = pg.evaluate(LEER + ";(()=>{for(const i0 of[3,9])for(let b=0;b<2;b++)for(let a=0;a<2;a++)NEON.G[(3+b)*20+i0+a]={g:0,m:(1<<6)-1,s:1,c:1,sg:[]};NEON.rebuild();return NEON.heliPads})()")
+    pruefe('Höchstens ein Landeplatz je Gebäude', ein_gebaeude == 1 and 1 <= zwei <= 2, f'2×4-Gebäude {ein_gebaeude}, zwei Gebäude {zwei}')
+    # Verbindungsröhre: an beiden Enden eine Tür statt Fenstern
+    roehre = pg.evaluate(LEER + ";(()=>{const G=NEON.G;for(const[i,j]of[[3,3],[6,3],[3,9],[7,9],[12,3],[15,3]])G[j*20+i]={g:0,m:(1<<7)-1,s:1,c:2,sg:[]};NEON.rebuild();return[NEON.skyList.length,NEON.STAT.tuer]})()")
+    pruefe('Verbindungsröhren mit Türen an beiden Enden', roehre[0] >= 1 and roehre[1] == 2 * roehre[0], f'{roehre[0]} Röhren, {roehre[1]} Türen')
     # Spezialgebäude und Übergänge: Krone auf freistehendem Konzernturm, Brandwand über niedrigerem fremden Nachbarn, Kran auf hohem Containerstapel
     krone = pg.evaluate(LEER + ";(()=>{NEON.G[5*20+5]={g:0,m:(1<<9)-1,s:0,c:0,sg:[]};NEON.rebuild();return NEON.crowns})()")
     pruefe('Konzernturm ab 7 Etagen bekommt eine Krone', krone >= 1, f'{krone} Kronen')
