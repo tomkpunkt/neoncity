@@ -628,7 +628,9 @@ function makeTextures(){
   {const[c,x]=cv(128,128);x.fillStyle='#3a160c';x.fillRect(0,0,128,128);x.fillStyle='#fff3dc';x.fillRect(9,9,110,110);x.fillStyle='#3a160c';for(let i=9;i<120;i+=18){x.fillRect(i,9,3,110);x.fillRect(9,i,110,3)}T.win.push(TX_(c))}
   {const[c,x]=cv(256,128);x.fillStyle='#101014';x.fillRect(0,0,256,128);const g=x.createLinearGradient(0,0,0,128);g.addColorStop(0,'#fff');g.addColorStop(1,'#d8d0c8');x.fillStyle=g;x.fillRect(6,6,244,116);x.fillStyle='#101014';x.fillRect(104,6,48,122);x.fillStyle='#e8e2da';x.fillRect(110,14,36,108);x.fillStyle='rgba(20,20,30,.55)';for(let k=0;k<9;k++)x.fillRect(12+k*10+(k>4?60:0)+(k>4?40:0),80+Math.random()*20,7,40);T.shop=TX_(c)}
   const puddles=[];for(let k=0;k<9;k++)puddles.push([Math.random()*256,Math.random()*256,14+Math.random()*30]);
-  {const[c,x]=cv(256,256);x.fillStyle='#2b2d34';x.fillRect(0,0,256,256);grain(x,256,256,34);for(const[px,py,r]of puddles){const g=x.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,'rgba(70,74,90,.5)');g.addColorStop(1,'rgba(70,74,90,0)');x.fillStyle=g;x.fillRect(0,0,256,256)}T.asph=TX_(c,{rep:true});T.asphN=hNormal(c,1.2,1.4)}
+  {const[c,x]=cv(256,256);x.fillStyle='#2b2d34';x.fillRect(0,0,256,256);grain(x,256,256,34);for(const[px,py,r]of puddles){const g=x.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,'rgba(70,74,90,.5)');g.addColorStop(1,'rgba(70,74,90,0)');x.fillStyle=g;x.fillRect(0,0,256,256)}T.asph=TX_(c,{rep:true});
+    const[hc,hx]=cv(256,256);hx.fillStyle='#808080';hx.fillRect(0,0,256,256);grain(hx,256,256,40);for(const[px,py,r]of puddles)for(const[ox,oy]of[[0,0],[256,0],[-256,0],[0,256],[0,-256]]){const g=hx.createRadialGradient(px+ox,py+oy,r*.55,px+ox,py+oy,r);g.addColorStop(0,'rgb(96,96,96)');g.addColorStop(1,'rgba(96,96,96,0)');hx.fillStyle=g;hx.beginPath();hx.arc(px+ox,py+oy,r,0,7);hx.fill()}   // Asphalt-Höhe: Pfützen sind glatte Mulden (flacher Boden), nicht Kuppeln
+    T.asphN=hNormal(hc,1.4,1.4)}
   {const[c,x]=cv(256,256);x.fillStyle='#c4c4c4';x.fillRect(0,0,256,256);grain(x,256,256,30);for(const[px,py,r]of puddles){const g=x.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,'rgba(30,30,30,1)');g.addColorStop(.8,'rgba(30,30,30,.6)');g.addColorStop(1,'rgba(30,30,30,0)');x.fillStyle=g;x.fillRect(0,0,256,256)}T.asphR=TX_(c,{srgb:false,rep:true})}
   {const[c,x]=cv(256,256);x.fillStyle='#696770';x.fillRect(0,0,256,256);grain(x,256,256,26);x.strokeStyle='#33313a';x.lineWidth=6;x.strokeRect(0,0,256,256);x.strokeStyle='rgba(40,38,46,.5)';x.lineWidth=1.5;for(let k=0;k<5;k++){x.beginPath();let px=Math.random()*256,py=Math.random()*256;x.moveTo(px,py);for(let s=0;s<5;s++){px+=(Math.random()-.5)*40;py+=(Math.random()-.5)*40;x.lineTo(px,py)}x.stroke()}T.deck=TX_(c);T.deckN=hNormal(c,2.2,1)}
   {const[c,x]=cv(128,128);x.fillStyle='#24503a';x.fillRect(0,0,128,128);grain(x,128,128,40);T.grass=TX_(c)}
@@ -658,6 +660,19 @@ function makeTextures(){
   {const[c,x]=cv(128,8);const g=x.createLinearGradient(0,0,128,0);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(1,'rgba(255,255,255,1)');x.fillStyle=g;x.fillRect(0,0,128,8);T.trail=TX_(c)}
   {const[c,x]=cv(64,128);x.translate(32,64);x.scale(1,2);const g=x.createRadialGradient(0,0,0,0,0,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.35,'rgba(255,255,255,.45)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(-32,-32,64,64);T.refl=TX_(c)}
   {const[c,x]=cv(2048,256);for(let layer=0;layer<2;layer++){let px=0;while(px<2048){const w=18+Math.random()*60,h=(layer?60:30)+Math.random()*(layer?150:190);x.fillStyle='#000';x.fillRect(px,256-h,w,h);if(Math.random()<.3){x.fillRect(px+w/2,256-h-18-Math.random()*20,2,40);x.fillStyle='#ff3030';x.fillRect(px+w/2-1,256-h-38,4,3)}const cols=['#ffcf7a','#7ae8ff','#ff7ac8','#c8d8ff'];for(let wy=256-h+6;wy<250;wy+=7)for(let wx2=px+3;wx2<px+w-3;wx2+=6)if(Math.random()<.22){x.fillStyle=cols[(Math.random()*4)|0];x.fillRect(wx2,wy,2,3)}px+=w+Math.random()*6}}const t=TX_(c);t.wrapS=THREE.RepeatWrapping;T.sky=t}
+  {const[c,x]=cv(256,256),[hc,hx]=cv(256,256),[rc,rx]=cv(256,256);   // Beton: Schalungsfugen alle 64 px (1,25 m), Ankerlöcher, Wolken; Farbe nahe Weiß, damit die Instanzfarbe bleibt
+    x.fillStyle='#f0f0f0';x.fillRect(0,0,256,256);hx.fillStyle='#909090';hx.fillRect(0,0,256,256);rx.fillStyle='#e0e0e0';rx.fillRect(0,0,256,256);
+    for(let k=0;k<14;k++){const px=RT()*256,py=RT()*256,r=20+RT()*50,g=x.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,`rgba(${RT()<.5?190:255},${RT()<.5?190:250},${RT()<.5?185:245},.35)`);g.addColorStop(1,'rgba(240,240,240,0)');x.fillStyle=g;x.fillRect(0,0,256,256)}
+    grain(x,256,256,14);grain(hx,256,256,18);
+    for(const v of[0,64,128,192]){hx.fillStyle='#5a5a5a';hx.fillRect(v-4,0,8,256);hx.fillRect(0,v-4,256,8);hx.fillStyle='#6e6e6e';hx.fillRect(v-7,0,14,256);hx.fillRect(0,v-7,256,14);hx.fillStyle='#5a5a5a';hx.fillRect(v-3,0,6,256);hx.fillRect(0,v-3,256,6);rx.fillStyle='#f6f6f6';rx.fillRect(v-4,0,8,256);rx.fillRect(0,v-4,256,8)}
+    hx.fillStyle='#4a4a4a';for(let a=16;a<256;a+=32)for(let b=16;b<256;b+=32)if(((a+b)/32)%2<1){hx.beginPath();hx.arc(a,b,3.5,0,7);hx.fill()}
+    cavity(c,hc,1.6,4);T.conc=TX_(c,{rep:true});T.concN=hNormal(hc,2.4,1.2);T.concR=TX_(rc,{srgb:false,rep:true})}
+  {const[c,x]=cv(256,256),[hc,hx]=cv(256,256),[rc,rx]=cv(256,256);   // Bitumen/Blech: Bahnen mit überlappenden Nähten alle 64 px, Blasen, matte und glatte Stellen
+    x.fillStyle='#ececec';x.fillRect(0,0,256,256);hx.fillStyle='#808080';hx.fillRect(0,0,256,256);rx.fillStyle='#b0b0b0';rx.fillRect(0,0,256,256);
+    for(let v=0;v<256;v+=64){const g=hx.createLinearGradient(0,v,0,v+12);g.addColorStop(0,'#a8a8a8');g.addColorStop(.5,'#9c9c9c');g.addColorStop(1,'#808080');hx.fillStyle=g;hx.fillRect(0,v,256,12);hx.fillStyle='#606060';hx.fillRect(0,v,256,2);x.fillStyle='rgba(200,200,200,.6)';x.fillRect(0,v,256,3)}
+    for(let k=0;k<40;k++){const px=RT()*256,py=RT()*256,r=3+RT()*7,g=hx.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,'rgba(170,170,170,.9)');g.addColorStop(1,'rgba(170,170,170,0)');hx.fillStyle=g;hx.fillRect(px-r,py-r,2*r,2*r)}
+    for(let k=0;k<10;k++){const px=RT()*256,py=RT()*256,r=18+RT()*40,g=rx.createRadialGradient(px,py,0,px,py,r);g.addColorStop(0,'rgba(90,90,90,.8)');g.addColorStop(1,'rgba(90,90,90,0)');rx.fillStyle=g;rx.fillRect(0,0,256,256)}   // glatte (nasse) Stellen
+    grain(x,256,256,10);grain(hx,256,256,10);cavity(c,hc,1.4,4);T.bit=TX_(c,{rep:true});T.bitN=hNormal(hc,2,1);T.bitR=TX_(rc,{srgb:false,rep:true})}
   return T;
 }
 const tex=makeTextures();
@@ -841,7 +856,7 @@ float fr=.055+.65*grazing*grazing*grazing*grazing+.22*uDay;
 vec3 skyGlass=mix(uGlassHorizon,uGlassSky,smoothstep(-.15,.55,R.y))*(.35+.3*uDay);   // gedämpft, sonst wirken dunkle Fenster in hellen Stimmungen beleuchtet
 col=mix(col,skyGlass+vec3(.012,.015,.022),fr);
 diffuseColor.rgb=mix(vec3(.03,.03,.035),col,smoothstep(.3,.7,txw.r));}`;
-const glassHorizon={value:new THREE.Color()},glassSky={value:new THREE.Color()},DAYU={value:0},SNOWU={value:0};
+const glassHorizon={value:new THREE.Color()},glassSky={value:new THREE.Color()},DAYU={value:0},SNOWU={value:0},WETU={value:0};   // WETU: Nässe bei Regen (0–1)
 const BOUNCE={a:{value:new THREE.Color()},b:{value:new THREE.Color()},s:{value:.5}};
 function popify(mat,{bounce=false,atlas=false,wuv=false,room=0}={}){
   mat.onBeforeCompile=sh=>{
@@ -850,7 +865,7 @@ function popify(mat,{bounce=false,atlas=false,wuv=false,room=0}={}){
 attribute vec4 aPop;${atlas?'\nattribute vec4 aAtl;':''}
 uniform float uTime;
 varying vec3 vWp;varying vec3 vNw;varying vec2 vScl;flat varying float vSeed;`).replace('#include <project_vertex>',`vec4 mvPosition=vec4(transformed,1.0);
-vNw=normal;
+vNw=normal;vScl=vec2(1.0);
 #ifdef USE_INSTANCING
 mvPosition=instanceMatrix*mvPosition;
 vNw=mat3(instanceMatrix)*normal;vScl=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));vSeed=fract(sin(dot(instanceMatrix[3].xyz,vec3(12.9898,78.233,37.719)))*43758.5453);
@@ -861,7 +876,7 @@ vWp=(modelMatrix*mvPosition).xyz;
 mvPosition=modelViewMatrix*mvPosition;
 gl_Position=projectionMatrix*mvPosition;`);
     if(atlas)sh.vertexShader=sh.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n#ifdef USE_INSTANCING\nvMapUv=vMapUv*aAtl.zw+aAtl.xy;\n#endif');
-    if(wuv)sh.fragmentShader=sh.fragmentShader.replace('#include <bumpmap_pars_fragment>','vec2 gWuv;\n'+THREE.ShaderChunk.bumpmap_pars_fragment.replaceAll('vBumpMapUv','gWuv')).replace('#include <roughnessmap_fragment>',THREE.ShaderChunk.roughnessmap_fragment.replaceAll('vRoughnessMapUv','gWuv')).replace('#include <normal_fragment_begin>',THREE.ShaderChunk.normal_fragment_begin.replaceAll('vNormalMapUv','gWuv')).replace('#include <normal_fragment_maps>',THREE.ShaderChunk.normal_fragment_maps.replaceAll('vNormalMapUv','gWuv'));
+    if(wuv)sh.fragmentShader=sh.fragmentShader.replace('#include <bumpmap_pars_fragment>','vec2 gWuv;float gDet=1.0;varying vec2 vScl;\n'+THREE.ShaderChunk.bumpmap_pars_fragment.replaceAll('vBumpMapUv','gWuv')).replace('#include <roughnessmap_fragment>',THREE.ShaderChunk.roughnessmap_fragment.replaceAll('vRoughnessMapUv','gWuv')).replace('#include <normal_fragment_begin>',THREE.ShaderChunk.normal_fragment_begin.replaceAll('vNormalMapUv','gWuv')).replace('#include <normal_fragment_maps>',THREE.ShaderChunk.normal_fragment_maps.replaceAll('vNormalMapUv','gWuv')+'\nnormal=normalize(mix(nonPerturbedNormal,normal,gDet));');
     if(room){
       sh.uniforms.uResidents=residentAtlas;sh.uniforms.uGlassHorizon=glassHorizon;sh.uniforms.uGlassSky=glassSky;sh.uniforms.uDay=DAYU;
       sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
@@ -876,13 +891,16 @@ txw=texture2D(map,vMapUv);
 #endif`).replace('#include <color_fragment>',ROOM_GLSL.replaceAll('IROOM',String(room)));
     }
     if(bounce||wuv){
-      sh.uniforms.uBA=BOUNCE.a;sh.uniforms.uBB=BOUNCE.b;sh.uniforms.uBS=BOUNCE.s;sh.uniforms.uSnow=SNOWU;
+      sh.uniforms.uBA=BOUNCE.a;sh.uniforms.uBB=BOUNCE.b;sh.uniforms.uBS=BOUNCE.s;sh.uniforms.uSnow=SNOWU;sh.uniforms.uWet=WETU;
       sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
-varying vec3 vWp;varying vec3 vNw;uniform vec3 uBA;uniform vec3 uBB;uniform float uBS;uniform float uSnow;`);
+varying vec3 vWp;varying vec3 vNw;uniform vec3 uBA;uniform vec3 uBB;uniform float uBS;uniform float uSnow;uniform float uWet;`).replace('#include <metalnessmap_fragment>',`if(uWet>0.0){float wup=smoothstep(0.62,0.93,normalize(vNw).y);   // nass: Oberseiten glänzen stark, Wände etwas, Farbe dunkelt ein
+roughnessFactor=min(roughnessFactor,max(0.3,roughnessFactor*mix(1.0,mix(0.8,0.55,wup),uWet)));diffuseColor.rgb*=mix(1.0,0.82,uWet*(0.4+0.6*wup));}
+#include <metalnessmap_fragment>`);
       if(wuv)sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',`#ifdef USE_MAP
 {vec3 nw=normalize(vNw);vec2 wuv;
 if(abs(nw.y)>0.6)wuv=vWp.xz;else if(abs(nw.x)>abs(nw.z))wuv=vec2(-vWp.z*sign(nw.x),(vWp.y-${D.toFixed(3)})/${H.toFixed(3)});else wuv=vec2(vWp.x*sign(nw.z),(vWp.y-${D.toFixed(3)})/${H.toFixed(3)});
-gWuv=wuv;diffuseColor*=texture2D(map,wuv);}
+gWuv=wuv;gDet=smoothstep(0.12,0.4,max(vScl.x,vScl.y));   // Kleinteile (Klimageräte, Rahmen): kein Fugenraster, nur der Mittelwert der Textur
+diffuseColor*=gDet>0.999?texture2D(map,wuv):mix(texture2D(map,wuv,10.0),texture2D(map,wuv),gDet);}
 #endif`);
       sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
 if(uSnow>0.0){float up=smoothstep(0.62,0.93,normalize(vNw).y);float sn=fract(sin(dot(floor(vWp.xz*18.0),vec2(12.9898,78.233)))*43758.5453);
@@ -896,10 +914,11 @@ totalEmissiveRadiance+=mix(uBA,uBB,bm)*bh*uBS*diffuseColor.rgb;}`);
   return mat;
 }
 const matBody=[0,1,2,3].map(s=>popify(new THREE.MeshStandardMaterial({map:tex.fac[s],normalMap:tex.facN[s],normalScale:new THREE.Vector2(1,1).multiplyScalar([.9,1,1,.9][s]),roughnessMap:tex.facR[s],roughness:[.6,1,.9,.8][s],metalness:[.55,.02,.4,.1][s],envMapIntensity:[1.1,.4,.7,.5][s]}),{bounce:true,wuv:true}));
-const matDark=popify(new THREE.MeshStandardMaterial({roughness:.55,metalness:.5,envMapIntensity:.6}),{bounce:true});
-const matConc=popify(new THREE.MeshStandardMaterial({roughness:.9,metalness:.05,envMapIntensity:.3}),{bounce:true});
+const matDark=popify(new THREE.MeshStandardMaterial({map:tex.bit,normalMap:tex.bitN,normalScale:new THREE.Vector2(.9,.9),roughnessMap:tex.bitR,roughness:.75,metalness:.5,envMapIntensity:.6}),{bounce:true,wuv:true});   // Bitumen/Blech: Dachbahnen, Aufbauten, Rahmen
+const matConc=popify(new THREE.MeshStandardMaterial({map:tex.conc,normalMap:tex.concN,normalScale:new THREE.Vector2(1,1),roughnessMap:tex.concR,roughness:.95,metalness:.05,envMapIntensity:.3}),{bounce:true,wuv:true});   // Beton: Simse, Sockel, Kai, Treppenhäuser
 const matDeck=popify(new THREE.MeshStandardMaterial({map:tex.deck,normalMap:tex.deckN,normalScale:new THREE.Vector2(.8,.8),roughness:.8,metalness:.1,envMapIntensity:.4}),{bounce:true});
 const matAsph=popify(new THREE.MeshStandardMaterial({map:tex.asph,normalMap:tex.asphN,normalScale:new THREE.Vector2(.6,.6),roughnessMap:tex.asphR,roughness:.62,metalness:.4,envMapIntensity:1.6}),{bounce:true});
+matDark.color.setScalar(1.24);matConc.color.setScalar(1.24);   // gleicht den Texturmittelwert (linear ≈0,81) aus: Instanzfarben bleiben wie vorher
 const matGrass=popify(new THREE.MeshStandardMaterial({map:tex.grass,roughness:.95}),{bounce:true});
 const matRoof=popify(new THREE.MeshStandardMaterial({roughness:.5,metalness:.3,flatShading:true}),{bounce:true});
 const matWin=[0,1,2,3].map(s=>popify(new THREE.MeshBasicMaterial({map:tex.win[s]}),{room:1}));
@@ -2052,7 +2071,7 @@ function applyAP(){glassHorizon.value.copy(AP.hor);glassSky.value.copy(AP.mid);s
   DAYU.value=AP.day;scene.environment=AP.day>.5?envDay:envNight;scene.environmentIntensity=AP.ei;renderer.toneMappingExposure=AP.ex;
   skyMat.uniforms.uAur.value=wth.aurora.v*(1-AP.day)*(1-.8*wth.fog.v);skyMat.uniforms.uFlash.value=flash;
   const r=wth.rain.v;rain.visible=r>.01;rainMat.uniforms.uOp.value=.16*r*(1+.6*wth.storm.v);water.material.uniforms.uRain.value=r;
-  snow.visible=wth.snow.v>.01;snowMat.uniforms.uOp.value=.85*wth.snow.v;snowMat.uniforms.uCol.value.copy(AP.hs).lerp(C('#ffffff'),.75);SNOWU.value=snowCover}
+  WETU.value=Math.min(1,wth.rain.v+wth.storm.v*.5)*(1-wth.snow.v);snow.visible=wth.snow.v>.01;snowMat.uniforms.uOp.value=.85*wth.snow.v;snowMat.uniforms.uCol.value.copy(AP.hs).lerp(C('#ffffff'),.75);SNOWU.value=snowCover}
 function updWeather(dt){let moving=false;for(const[k]of WX){const w=wth[k],to=w.on?1:0;if(w.v!==to){w.v+=Math.sign(to-w.v)*Math.min(Math.abs(to-w.v),dt/2.2);moving=true}}
   const sc=wth.snow.on?1:0;if(snowCover!==sc){snowCover+=Math.sign(sc-snowCover)*Math.min(Math.abs(sc-snowCover),dt/(sc?28:18));moving=true}
   // Gewitter: Blitze in unregelmäßigen Abständen, oft doppelt, Donner kommt verzögert
