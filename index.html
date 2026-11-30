@@ -873,6 +873,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,jc,jm);}}`;
 const CSU={value:.5},glassHorizon={value:new THREE.Color()},glassSky={value:new THREE.Color()},DAYU={value:0},SNOWU={value:0},WETU={value:0};   // WETU: Nässe bei Regen (0–1); CSU: Kontaktschatten unter Simsen (Q0 voll, Q1 halb – dort hilft GTAO)
 const BOUNCE={a:{value:new THREE.Color()},b:{value:new THREE.Color()},s:{value:.5}};
 function popify(mat,{bounce=false,atlas=false,wuv=false,room=0,edge=false,tile=false,band=0}={}){
+  if(tile&&(wuv||room)||edge&&!wuv)throw Error('popify: tile verträgt kein wuv/room, edge braucht wuv');
   mat.onBeforeCompile=sh=>{
     sh.uniforms.uTime=UT;
     sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
@@ -899,10 +900,7 @@ uniform float uTime,uDay;uniform sampler2D uResidents;uniform vec3 uGlassHorizon
 float h1(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
 float sbx(vec2 p,vec2 c,vec2 h){vec2 d=abs(p-c)-h;return length(max(d,0.))+min(max(d.x,d.y),0.);}
 float fil(float d,float w){return 1.-smoothstep(-w,w,d);}
-`).replace('#include <map_fragment>',`vec4 txw=vec4(1.);
-#ifdef USE_MAP
-txw=texture2D(map,vMapUv);
-#endif`).replace('#include <color_fragment>',ROOM_GLSL.replaceAll('IROOM',String(room)));
+`).replace('#include <map_fragment>','vec4 txw=vec4(1.);   // wird in ROOM_GLSL an der Laibungs-verschobenen Stelle gelesen').replace('#include <color_fragment>',ROOM_GLSL.replaceAll('IROOM',String(room)));
     }
     if(bounce||wuv){
       sh.uniforms.uBA=BOUNCE.a;sh.uniforms.uBB=BOUNCE.b;sh.uniforms.uBS=BOUNCE.s;sh.uniforms.uSnow=SNOWU;sh.uniforms.uWet=WETU;
@@ -1458,7 +1456,7 @@ function segTop(c,i,j,ci,k,x,z,x0,x1,z0,z1,F,Gl,shp,isTop){
   else if(!c.rt&&!crown){const nAc=st===0?(tp>=6?1+(r(3)<.5?1:0):1):1+Math.floor(r(3)*2.5),q0=(r(4)*4)|0,QX=[-1,1,1,-1],QZ=[-1,-1,1,1],RQ=[2,3,0,1],
       qx=(q,o=.22)=>rx+QX[q]*Math.max(0,w/2-o),qz=(q,o=.22)=>rz+QZ[q]*Math.max(0,dz/2-o),anchor=BID[ci]<0||BID[ci]===ci,tank=(st===1||st===2)&&anchor&&r(13)<.3,
       fq=[0,1,2,3].map(t=>(q0+t)%4).filter(q=>!shp[RQ[q]]);let nq=0;const take=()=>nq<fq.length?fq[nq++]:-1;   // Dachaufbauten je in einem eigenen Viertel, nie über einer Eckform
-    if(tank){const q=take();if(q>=0){B.dark.add(qx(q),top+.07,qz(q),.3,.14,.3,0,DARK2,ci);B.conc.add(qx(q),top+.0255,qz(q),.36,.003,.36,0,[.035,.035,.04],ci);B.cyl.add(qx(q),top+.32,qz(q),.38,.36,.38,0,TANK,ci)}}
+    if(tank){const q=take();if(q>=0){B.dark.add(qx(q),top+.07,qz(q),.3,.14,.3,0,DARK2,ci);B.conc.add(qx(q),top+.0315,qz(q),.36,.003,.36,0,[.035,.035,.04],ci);B.cyl.add(qx(q),top+.32,qz(q),.38,.36,.38,0,TANK,ci)}}
     if(st<=1&&tp>=3&&anchor&&r(36)<.7){const q=take();if(q>=0){const ax=qx(q,.24),az=qz(q,.24),sx=-QX[q];B.conc.add(ax,top+.13,az,.32,.26,.24,0,concCol(F),ci);B.dark.add(ax,top+.27,az,.35,.02,.27,0,DARK2,ci);   // Treppenhaus mit Tür zur Dachmitte
       B.dark.add(ax+sx*.162,top+.09,az,.006,.16,.09,0,DARK2,ci);B.glow.add(ax+sx*.165,top+.2,az,.006,.012,.06,0,[2.2,1.8,1.1],ci)}}
     if(st===2&&tp>=5&&r(42)<.6&&[-1,0,1].every(a=>[-1,0,1].every(b=>{const n=at(i+a,j+b);return!n||!n.m||topOf(n.m)<=tp}))){const q=take();if(q>=0){   // Kran auf hohen Containerstapeln
@@ -1468,7 +1466,7 @@ function segTop(c,i,j,ci,k,x,z,x0,x1,z0,z1,F,Gl,shp,isTop){
       B.dark.add(ax+ca*.6,yt-.17,az-sa*.6,.006,.32,.006,0,DARK,ci);B.dark.add(ax+ca*.6,yt-.34,az-sa*.6,.05,.03,.05,0,[.6,.45,.08],ci);B.blink.add(ax,yt+.05,az,.045,.045,.045,0,RED,ci)}}   // Seil mit Haken, Warnlicht
     if(st===1&&!bb&&r(44)<.5){const q=take();if(q>=0)for(const t of[-1,1]){const ax=qx(q,.24)+t*.075,az=qz(q,.24);B.dark.add(ax,top+.06,az,.13,.016,.3,0,[.05,.08,.17],ci);B.dark.add(ax,top+.035,az,.02,.05,.02,0,DARK2,ci)}}   // Solarfelder
     for(let t=0;t<Math.min(nAc,3);t++){const q=take();if(q<0)break;const ax=qx(q),az=qz(q),ar=r(12+t)<.5?0:Math.PI/2,sc=.75+r(26+t)*.5,lr=r(28+t);   // Klimagerät: Größe und LED je Gerät, manche ohne LED
-      B.dark.add(ax,top+.1*sc,az,.24*sc,.16*sc,.2*sc,ar,[.07,.07,.08],ci);B.conc.add(ax,top+.0255,az,.24*sc+.03,.003,.2*sc+.03,ar,[.035,.035,.04],ci);B.conc.add(ax,top+.185*sc,az,.22*sc,.012,.18*sc,ar,LIDC[(r(46+t)*4)|0],ci);
+      B.dark.add(ax,top+.1*sc,az,.24*sc,.16*sc,.2*sc,ar,[.07,.07,.08],ci);B.conc.add(ax,top+.0315,az,.24*sc+.03,.003,.2*sc+.03,ar,[.035,.035,.04],ci);B.conc.add(ax,top+.185*sc,az,.22*sc,.012,.18*sc,ar,LIDC[(r(46+t)*4)|0],ci);
       if(lr<.6)B.glow.add(ax+(.12*sc+.007)*Math.cos(ar),top+.12*sc,az-(.12*sc+.007)*Math.sin(ar),.022,.022,.022,0,LEDC[(lr/.6*4)|0],ci)}   // Klimagerät mit dunklem Standfleck: steht auf dem Dach statt zu schweben
     if(!tank&&st===2&&r(16)<.6){const q=take();if(q>=0)B.roof.add(qx(q,.24),top+.12,qz(q,.24),.36,.18,.36,0,TARP[(r(19)*3)|0],ci)}
     if(r(30)<.6){const q=take();if(q>=0)for(let t=0;t<2;t++)B.cyl.add(qx(q,.2+t*.12),top+.1,qz(q,.32-t*.12),.07,.18,.07,0,TANK,ci)}   // Lüftungsrohre
