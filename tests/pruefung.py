@@ -250,6 +250,14 @@ def desktop(p):
     einzeln = pg.evaluate(LEER + ";(()=>{for(let n=0;n<6;n++)NEON.G[42+n*3]={g:0,m:(1<<12)-1,s:0,c:0,sg:[]};NEON.rebuild();return NEON.heliPads})()")
     quadrate = pg.evaluate(LEER + ";(()=>{for(const[i0,j0]of[[1,1],[5,1],[9,1],[13,1],[1,6],[5,6],[9,6],[13,6]])for(const[a,b]of[[0,0],[1,0],[0,1],[1,1]])NEON.G[(j0+b)*20+i0+a]={g:0,m:(1<<10)-1,s:0,c:1,sg:[]};NEON.rebuild();return NEON.heliPads})()")
     pruefe('Landeplatz nur auf 2×2-Dächern', einzeln == 0 and 3 <= quadrate <= 8, f'einzeln {einzeln}, 2×2-Quadrate {quadrate} von 8')
+    # Spezialgebäude und Übergänge: Krone auf freistehendem Konzernturm, Brandwand über niedrigerem fremden Nachbarn, Kran auf hohem Containerstapel
+    krone = pg.evaluate(LEER + ";(()=>{NEON.G[5*20+5]={g:0,m:(1<<9)-1,s:0,c:0,sg:[]};NEON.rebuild();return NEON.crowns})()")
+    pruefe('Konzernturm ab 7 Etagen bekommt eine Krone', krone >= 1, f'{krone} Kronen')
+    wand = pg.evaluate(LEER + ";(()=>{for(const[i,j]of[[2,2],[8,2],[2,8],[8,8]]){NEON.G[j*20+i]={g:0,m:(1<<6)-1,s:1,c:2,sg:[]};NEON.G[j*20+i+1]={g:0,m:3,s:0,c:5,sg:[]}}NEON.rebuild();return NEON.STAT.brandwand})()")
+    gleich = pg.evaluate(LEER + ";(()=>{for(const[i,j]of[[2,2],[8,2],[2,8],[8,8]]){NEON.G[j*20+i]={g:0,m:(1<<6)-1,s:1,c:2,sg:[]};NEON.G[j*20+i+1]={g:0,m:(1<<6)-1,s:0,c:5,sg:[]}}NEON.rebuild();return NEON.STAT.brandwand})()")
+    pruefe('Brandwand nur über niedrigerem fremden Nachbarn', wand >= 1 and gleich == 0, f'mit Höhensprung {wand}, gleich hoch {gleich}')
+    kran = pg.evaluate(LEER + ";(()=>{for(const[i,j]of[[2,2],[8,2],[2,8],[8,8]])NEON.G[j*20+i]={g:0,m:(1<<6)-1,s:2,c:3,sg:[]};NEON.rebuild();return NEON.STAT.kran})()")
+    pruefe('Kran auf hohen Containerstapeln', kran >= 1, f'{kran} Kräne auf 4 Stapeln')
     # Eckmodifikation an der tragenden Wand: an dieser Ecke kein L-Verbinder
     def keile(cn):
         return pg.evaluate(LEER + f""";(()=>{{const G=NEON.G;G[10*20+3]={{g:0,m:31,s:1,c:2,sg:[],cn:{cn}}};G[10*20+4]={{g:0,m:16,s:1,c:2,sg:[]}};
