@@ -773,6 +773,14 @@ float W=max(vScl.x,.05),Hh=max(vScl.y,.05),sd=floor(vSeed*4096.+.5)/4096.;
 vec2 pixel=fwidth(uw);
 float footprint=max(pixel.x,pixel.y),det=1.-smoothstep(.045,.17,footprint);
 float aa=.008+max(pixel.x*W,pixel.y*Hh);
+// Laibung: Rahmen und Scheibe sitzen RV tief in der Wand. Wo der Blick am verschobenen Glas vorbeigeht, sieht man die Laibungsfläche.
+vec3 dr0=vec3(dot(V,Tn),V.y,-dot(V,N));float RV=IROOM==2?.03:.04;
+vec2 uwr=uw+dr0.xy*(RV/max(dr0.z,.45))/vec2(W,Hh);
+vec2 jo=max(-uwr,uwr-1.)*vec2(W,Hh);float jm=smoothstep(-aa*.5,aa*.5,max(jo.x,jo.y)),jside=step(jo.y,jo.x);
+uw=clamp(uwr,0.,1.);
+#ifdef USE_MAP
+txw=texture2D(map,uw);
+#endif
 vec3 L=vColor;float lum=max(L.r,max(L.g,L.b)),base=step(.15,lum);
 float per=8.+22.*fract(sd*23.1),tt=uTime/per+sd*17.,cy=floor(tt),since=fract(tt)*per,thr=IROOM==2?.04:(base>.5?mix(.12,.62,h1(floor(vWp.xz+.5)*.37)):.9);
 float on=step(thr,h1(vec2(cy,sd*91.)));
@@ -858,10 +866,13 @@ float grazing=1.-clamp(abs(dot(V,N)),0.,1.);
 float fr=.055+.65*grazing*grazing*grazing*grazing+.22*uDay;
 vec3 skyGlass=mix(uGlassHorizon,uGlassSky,smoothstep(-.15,.55,R.y))*(.35+.3*uDay);   // gedämpft, sonst wirken dunkle Fenster in hellen Stimmungen beleuchtet
 col=mix(col,skyGlass+vec3(.012,.015,.022),fr);
-diffuseColor.rgb=mix(vec3(.03,.03,.035),col,smoothstep(.3,.7,txw.r));}`;
+diffuseColor.rgb=mix(vec3(.03,.03,.035),col,smoothstep(.3,.7,txw.r));
+if(jm>0.){float dep=1.-clamp(max(jo.x,jo.y)/max(RV*abs(jside>.5?dr0.x:dr0.y)/max(dr0.z,.45),1e-4),0.,1.);   // 0 an der Außenkante, 1 am Rahmen
+vec3 jc=vec3(.055,.055,.062)*(.5+.9*uDay)*(jside>.5?.75:(uwr.y>1.?.45:1.15))*(1.-.35*dep)+L*wall*on*.2*dep*(1.-uDay);
+diffuseColor.rgb=mix(diffuseColor.rgb,jc,jm);}}`;
 const glassHorizon={value:new THREE.Color()},glassSky={value:new THREE.Color()},DAYU={value:0},SNOWU={value:0},WETU={value:0};   // WETU: Nässe bei Regen (0–1)
 const BOUNCE={a:{value:new THREE.Color()},b:{value:new THREE.Color()},s:{value:.5}};
-function popify(mat,{bounce=false,atlas=false,wuv=false,room=0,edge=false}={}){
+function popify(mat,{bounce=false,atlas=false,wuv=false,room=0,edge=false,tile=false}={}){
   mat.onBeforeCompile=sh=>{
     sh.uniforms.uTime=UT;
     sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
@@ -912,6 +923,15 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.8,0.84,0.92),up*clamp(uSnow*1.25-sn
 diffuseColor.rgb*=mix(0.5,1.0,smoothstep(0.05,1.1,vWp.y));
 totalEmissiveRadiance+=mix(uBA,uBB,bm)*bh*uBS*diffuseColor.rgb;}`);
     }
+    // tile setzt bounce voraus (vWp) und darf nicht mit wuv/room kombiniert werden (vScl doppelt)
+    if(tile)sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vScl;').replace('#include <clearcoat_normal_fragment_begin>',`{vec3 gn=normalize(cross(dFdx(vWp),dFdy(vWp)));gn*=sign(gn.y);   // Ziegeldach: Rinnen hangabwärts, Reihen mit Überstand (nur Normale)
+vec3 th=normalize(vec3(-gn.z,0.0,gn.x)+1e-5),td=normalize(cross(th,gn));td*=-sign(td.y+1e-6);
+float u=dot(vWp,th)/0.05,v=dot(vWp,td)/0.06,fu=max(fwidth(u),fwidth(v)),k=(1.0-smoothstep(0.15,0.4,fu))*step(0.5,vScl.x)*step(0.25,gn.y)*step(gn.y,0.97);
+if(k>0.0){float ph=fract(u)*6.2832,rf=fract(v);
+vec3 pn=gn-th*cos(ph)*0.45+td*smoothstep(0.78,1.0,rf)*0.9;
+normal=normalize(mix(normal,normalize((viewMatrix*vec4(normalize(pn),0.0)).xyz),k));
+diffuseColor.rgb*=mix(1.0,(0.86+0.14*sin(ph))*(1.0-0.22*smoothstep(0.8,1.0,rf))*(0.94+0.12*fract(sin(dot(floor(vec2(u,v)),vec2(12.9898,78.233)))*43758.5453)),k);}}
+#include <clearcoat_normal_fragment_begin>`);
     if(edge)sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLp;varying vec3 vSz;flat varying float vEdg;').replace('#include <clearcoat_normal_fragment_begin>',`{int em=int(vEdg+0.5);vec3 nl=normalize(vNw);   // Lichtkante: echte senkrechte Gebäudeecken bekommen eine schmale Fase (nur Normale, keine Geometrie)
 bool fx=abs(nl.x)>abs(nl.z);float sa=fx?sign(vLp.z):sign(vLp.x),d=(0.5-abs(fx?vLp.z:vLp.x))*(fx?vSz.z:vSz.x),fw=fwidth(d);   // Ableitung vor jeder Verzweigung
 if(em>0&&abs(nl.y)<0.5){
@@ -921,7 +941,7 @@ vec3 o=fx?vec3(0.0,0.0,sa):vec3(sa,0.0,0.0);normal=normalize(normal+normalize((v
 diffuseColor.rgb*=1.0+0.22*k;roughnessFactor*=1.0-0.35*k;}}}   // abgestoßene, glattere Kante fängt Licht
 #include <clearcoat_normal_fragment_begin>`);
   };
-  mat.customProgramCacheKey=()=>'pop'+(+bounce)+(+atlas)+(+wuv)+room+(+edge);
+  mat.customProgramCacheKey=()=>'pop'+(+bounce)+(+atlas)+(+wuv)+room+(+edge)+(+tile);
   return mat;
 }
 const matBody=[0,1,2,3].map(s=>popify(new THREE.MeshStandardMaterial({map:tex.fac[s],normalMap:tex.facN[s],normalScale:new THREE.Vector2(1,1).multiplyScalar([.9,1,1,.9][s]),roughnessMap:tex.facR[s],roughness:[.6,1,.9,.8][s],metalness:[.55,.02,.4,.1][s],envMapIntensity:[1.1,.4,.7,.5][s]}),{bounce:true,wuv:true,edge:true}));
@@ -931,7 +951,7 @@ const matDeck=popify(new THREE.MeshStandardMaterial({map:tex.deck,normalMap:tex.
 const matAsph=popify(new THREE.MeshStandardMaterial({map:tex.asph,normalMap:tex.asphN,normalScale:new THREE.Vector2(.6,.6),roughnessMap:tex.asphR,roughness:.62,metalness:.4,envMapIntensity:1.6}),{bounce:true});
 matDark.color.setScalar(1.24);matConc.color.setScalar(1.24);   // gleicht den Texturmittelwert (linear ≈0,81) aus: Instanzfarben bleiben wie vorher
 const matGrass=popify(new THREE.MeshStandardMaterial({map:tex.grass,roughness:.95}),{bounce:true});
-const matRoof=popify(new THREE.MeshStandardMaterial({roughness:.5,metalness:.3,flatShading:true}),{bounce:true});
+const matRoof=popify(new THREE.MeshStandardMaterial({roughness:.5,metalness:.3,flatShading:true}),{bounce:true,tile:true});
 const matWin=[0,1,2,3].map(s=>popify(new THREE.MeshBasicMaterial({map:tex.win[s]}),{room:1}));
 const matShop=popify(new THREE.MeshBasicMaterial({map:tex.shop}),{room:2});
 const matGlow=popify(new THREE.MeshBasicMaterial());
