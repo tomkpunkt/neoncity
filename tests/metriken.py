@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Messwerte und feste Ansichten für Gebäude und Umgebung.
 
-Lädt die Startstadt wie der Smoke-Test, misst Bauzeit, Instanzen, Draw-Calls und Dreiecke
+Lädt die Startstadt wie der Smoke-Test, misst Bauzeit, Instanzen, Draw-Calls, Dreiecke und Bildzeit
 und speichert neun feste Ansichten (Übersicht, schräg, Straße, Dächer, Fassade nah, Tag, Spitze, Container, Pagode).
 Dazu kommen zwei Bildwerte je Ansicht: Detaildichte (mittlere Kantenstärke) und Farbvielfalt
 (belegte Farbtöne mit nennenswertem Anteil). Ergebnis: <ziel>/metriken.json und <ziel>/<ansicht>.png.
@@ -71,6 +71,7 @@ with sync_playwright() as p:
         pg.wait_for_timeout(2800)
         pg.screenshot(path=str(ZIEL / f'{n}.png'))
         calls[n] = pg.evaluate('''new Promise(res=>{const inf=NEON.renderer.info;inf.autoReset=false;requestAnimationFrame(()=>{inf.reset();requestAnimationFrame(()=>{const i=inf.render;const o={calls:i.calls,dreiecke:i.triangles};inf.autoReset=true;res(o)})})})''')   # ein ganzes Bild inkl. Schatten und Nachbearbeitung
+        calls[n]['bild_ms'] = pg.evaluate('''new Promise(res=>{const t=[];let l=0;const f=now=>{if(l)t.push(now-l);l=now;if(t.length<20)requestAnimationFrame(f);else{t.sort((a,b)=>a-b);res(+t[10].toFixed(1))}};requestAnimationFrame(f)})''')   # Bildzeit: Median aus 20 Frames (Software-Renderer, nur relativ vergleichbar)
     fehler = [x for x in meld if 'ERR_FAILED' not in x]
     b.close()
 m['ansichten'] = {n: {**calls.get(n, {}), **bildwerte(ZIEL / f'{n}.png')} for n in calls}
