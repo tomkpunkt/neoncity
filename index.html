@@ -1316,8 +1316,8 @@ function building(c,i,j,ci,scr,slots=[]){
       if(scr&&scr.d===d&&k>=scr.L&&k<scr.L+3)continue;
       if(k===0){const g0=at(i+DX[d],j+DZ[d]);if(!(isWalk(g0)||isPk(g0)))onFace(B.conc,d,px,pz,0,y0+.035,.014,fw+.024,.07,.034,mul(concCol(F),.72),ci)}   // Sockel zum Boden
       {const n=at(i+DX[d],j+DZ[d]),fwl=k>0&&st!==3&&n&&n.m&&topOf(n.m)<=k&&(n.s!==st||n.c!==c.c)&&bHash(ci,30+d)<.5;   // Brandwand über einem niedrigeren fremden Nachbarn
-        if(fwl&&n.s!==3&&st!==2)onFace(B.dark,d,px,pz,fw*.46,y0+H/2,.05,.022,H,.022,DARK,ci);   // Fallrohr läuft bis zum Dach (schmaler Quader: bei 3 cm wie ein Rohr, ein Viertel der Dreiecke)
-        if(fwl&&k<=topOf(n.m)+((bHash(ci,31+d)*3)|0)){   // geschlossen nur 1–3 Etagen über dem Nachbardach, darüber normale Fassade
+        if(fwl&&n.s!==3&&st!==2)onFace(B.dark,d,px,pz,fw*.46,y0+H/2,.05,.022,H,.022,DARK,ci);   // Fallrohr läuft bis zum Dach (schmaler Quader, 2,2 cm: wirkt wie ein Rohr, ein Viertel der Dreiecke eines Zylinders)
+        if(fwl&&k<=topOf(n.m)+((bHash(ci,31+d)*3)|0)){STAT.brandwand++;   // geschlossen nur 1–3 Etagen über dem Nachbardach, darüber normale Fassade
         if(st!==2)onFace(B.conc,d,px,pz,0,y0+H/2,.004,fw*.99,H,.01,mul(concCol(F),.8+hash(i,j,k,8)*.15),ci);   // Container: Wellblech bleibt sichtbar, nur die Fenster entfallen
         if(st!==2&&hash(i,j,k*4+d,11)<.55)for(const t of[0,1])onFace(B.dark,d,px,pz,fw*(t?.05+hash(i,j,k*4+d,12)*.25:-.35+hash(i,j,k*4+d,13)*.2),y0+H*(.35+hash(i,j,k*4+d,14+t)*.35),.012,.045,.045,.016,DARK2,ci);   // Maueranker unregelmäßig
         if(k===topOf(n.m)&&hash(i,j,d,9)<.35)onFace(B.glow,d,px,pz,-fw*.1,y0+.16,.012,fw*.45,.018,.006,mul(PG[(hash(i,j,d,10)*8)|0],1.3),ci);   // Graffiti-Leuchtstreifen über dem Nachbardach
@@ -1371,11 +1371,12 @@ function prepHeli(){HELI.clear();for(let j=0;j<N-1;j++)for(let i=0;i<N-1;i++){co
     if(cs.every(n=>{const c=G[n];return!HELI.has(n)&&c.m&&!c.rt&&same(c,a)&&topOf(c.m)===tp&&!(c.bb>0)})&&hash(i,j,77)<pr)cs.forEach(n=>HELI.set(n,cs[0]))}}
 // Krone nur auf Konzern-Türmen ab 7 Etagen ohne Dachgarten, Landeplatz, Werbetafel oder Eckform; gleich hohe Nachbarn desselben Gebäudes werden genauso geprüft
 const crownable=(n,ni)=>!!n&&n.m&&n.s===0&&topOf(n.m)>=7&&!n.rt&&!HELI.has(ni)&&!(n.bb>0)&&!(n.cn&&n.cn.some(v=>v));
+const LEDC=[[.3,2.6,.6],[2.6,1.3,.2],[2.6,.25,.2],[.4,1.6,2.6]],LIDC=[[.3,.3,.32],[.2,.22,.25],[.33,.3,.25],[.16,.18,.22]];   // Klimagerät: LED-Farben, Deckeltöne
 function segTop(c,i,j,ci,k,x,z,x0,x1,z0,z1,F,Gl,shp,isTop){
   const st=c.s,tp=k+1,top=D+tp*H,rx=x+(x0+x1)/2,rz=z+(z0+z1)/2,w=x1-x0,dz=z1-z0,r=n=>hash(i,j,tp*7+n,40),crown=isTop&&crownable(c,ci)&&!shp.some(s=>s);
   if(shp.some(s=>s))for(let q=0;q<4;q++){const[sa,sb]=qScale(q,x0,x1,z0,z1);B['q'+st+shp[q]].add(x,top,z,sa,.024,sb,QROT[q],mul(F,.4),ci)}
   else B.dark.add(rx,top+.012,rz,w,.024,dz,0,mul(F,.6),ci);
-  const open=[],pag0=isTop&&!c.rt&&st===3&&!shp.some(s=>s);
+  const open=[],pagRoof=!c.rt&&st===3&&!shp.some(s=>s),pag0=isTop&&pagRoof;
   for(let d=0;d<4;d++){if(!occ(i+DX[d],j+DZ[d],tp))open.push(d);if(pag0||same(occ(i+DX[d],j+DZ[d],k),c))continue;   // Pagode: keine Dachkante, das Dach deckt die Kante
     const[px,pz,fw]=faceSpan(ci,k,d,x,z,x0,x1,z0,z1,shp);if(fw<.05)continue;
     onFace(B.dark,d,px,pz,0,top+.05,-.02,fw,.1,.04,mul(F,.7),ci);if(st===0&&topOf(c.m)>=7)onFace(B.glow,d,px,pz,0,top+.104,-.02,fw,.01,.042,mul(Gl,1.15),ci)}
@@ -1386,7 +1387,7 @@ function segTop(c,i,j,ci,k,x,z,x0,x1,z0,z1,F,Gl,shp,isTop){
     return}
   if(!c.rt&&!crown&&!shp.some(v=>v))for(let t=0;t<2;t++)if(r(50+t)<.55){const pw=.2+r(52+t)*.3,pd=.2+r(54+t)*.3;B.conc.add(rx+(r(56+t)-.5)*(w-pw-.1),top+.026,rz+(r(58+t)-.5)*(dz-pd-.1),pw,.004,pd,0,r(60+t)<.5?[.05,.05,.06]:[.2,.19,.18],ci)}   // Teerflicken und Kies
   if(c.rt===1)roofGarden(c,i,j,ci,tp,top,rx,rz,w,dz,Gl);else if(c.rt===2)roofRail(c,i,j,ci,tp,top,Gl);
-  const pag=!c.rt&&st===3&&!shp.some(s=>s),heli=HELI.has(ci),bbv=c.bb!==undefined?c.bb:(!c.rt&&tp>=4&&r(2)<.2&&(i+j)%2===0&&!pag&&!heli&&!crown&&open.length>0?1:0),bb=bbv===1;
+  const pag=pagRoof,heli=HELI.has(ci),bbv=c.bb!==undefined?c.bb:(!c.rt&&tp>=4&&r(2)<.2&&(i+j)%2===0&&!pag&&!heli&&!crown&&open.length>0?1:0),bb=bbv===1;
   if(bbv===2||bbv===3)wideBillboard(c,i,j,ci,tp,top,bbv,Gl,(r(25)*3)|0);
   if(crown){const sameTop=d=>{const n=occ(i+DX[d],j+DZ[d],k);return same(n,c)&&topOf(n.m)===tp&&crownable(n,ix(i+DX[d],j+DZ[d]))},sb=.13,ch=.44;   // Krone: zurückgesetzter Aufsatz, an gleich hohen Nachbarn durchgehend
     const cx0=sameTop(2)?x0:x0+sb,cx1=sameTop(0)?x1:x1-sb,cz0=sameTop(3)?z0:z0+sb,cz1=sameTop(1)?z1:z1-sb,cw=cx1-cx0,cd=cz1-cz0;
@@ -1409,9 +1410,8 @@ function segTop(c,i,j,ci,k,x,z,x0,x1,z0,z1,F,Gl,shp,isTop){
     if(tank){const q=take();if(q>=0){B.dark.add(qx(q),top+.07,qz(q),.3,.14,.3,0,DARK2,ci);B.cyl.add(qx(q),top+.32,qz(q),.38,.36,.38,0,TANK,ci)}}
     if(st<=1&&tp>=3&&anchor&&r(36)<.7){const q=take();if(q>=0){const ax=qx(q,.24),az=qz(q,.24),sx=-QX[q];B.conc.add(ax,top+.13,az,.32,.26,.24,0,concCol(F),ci);B.dark.add(ax,top+.27,az,.35,.02,.27,0,DARK2,ci);   // Treppenhaus mit Tür zur Dachmitte
       B.dark.add(ax+sx*.162,top+.09,az,.006,.16,.09,0,DARK2,ci);B.glow.add(ax+sx*.165,top+.2,az,.006,.012,.06,0,[2.2,1.8,1.1],ci)}}
-    const LEDC=[[.3,2.6,.6],[2.6,1.3,.2],[2.6,.25,.2],[.4,1.6,2.6]],LIDC=[[.3,.3,.32],[.2,.22,.25],[.33,.3,.25],[.16,.18,.22]];
     if(st===2&&tp>=5&&r(42)<.6&&[-1,0,1].every(a=>[-1,0,1].every(b=>{const n=at(i+a,j+b);return!n||!n.m||topOf(n.m)<=tp}))){const q=take();if(q>=0){   // Kran auf hohen Containerstapeln
-      const ax=qx(q,.16),az=qz(q,.16),mh=.95,a=r(43)*Math.PI*2,ca=Math.cos(a),sa=Math.sin(a),yt=top+mh;
+      STAT.kran++;const ax=qx(q,.16),az=qz(q,.16),mh=.95,a=r(43)*Math.PI*2,ca=Math.cos(a),sa=Math.sin(a),yt=top+mh;
       B.dark.add(ax,top+mh/2,az,.05,mh,.05,0,[.5,.36,.06],ci);for(let t=1;t<5;t++)B.dark.add(ax,top+t*mh/5,az,.07,.012,.07,0,[.4,.28,.05],ci);
       B.dark.add(ax+ca*.28,yt,az-sa*.28,.82,.035,.035,a,[.5,.36,.06],ci);B.dark.add(ax-ca*.08,yt-.03,az+sa*.08,.1,.07,.08,a,DARK2,ci);   // Ausleger und Gegengewicht
       B.dark.add(ax+ca*.6,yt-.17,az-sa*.6,.006,.32,.006,0,DARK,ci);B.dark.add(ax+ca*.6,yt-.34,az-sa*.6,.05,.03,.05,0,[.6,.45,.08],ci);B.blink.add(ax,yt+.05,az,.045,.045,.045,0,RED,ci)}}   // Seil mit Haken, Warnlicht
@@ -1604,7 +1604,7 @@ function overhangs(){portals.clear();const bot=new Map();
     const t=dist.get(key),p=par.get(key),out=(p+2)%4;let n=t,a=i,b=j;
     for(;;){const ni=a+DX[out],nj=b+DZ[out];if(!inb(ni,nj)||dist.get(ix(ni,nj)*32+k)!==n+1)break;n++;a=ni;b=nj}
     if(n===1)bracket(i+DX[p],j+DZ[p],k,out,c.s,PF[c.c],PG[c.c],ci);else if(t>=2&&(n-t)%2===0)supportAt(c,i,j,ci,k)}}
-const CANV=new Set(),PRE=new Map();
+const CANV=new Set(),PRE=new Map(),STAT={brandwand:0,kran:0};   // STAT: Zähler für den Smoke-Test
 function prepSigns(){CANV.clear();PRE.clear();for(let j=0;j<N;j++)for(let i=0;i<N;i++){const ci=ix(i,j),c=G[ci];if(!c.m)continue;   // Schilder vorab: Leinwände belegen Fassaden auch auf Nachbarfeldern
     const scr=facadeScreen(c,i,j),slots=signSlots(c,i,j,ci,scr);PRE.set(ci,{scr,slots});
     for(const S of slots)if(S.canvas&&signFits(i,j,S.d,S.L,S.sw,S.shh))for(let t=0;t<S.sw;t++){const a=i+TX[S.d]*t,b=j+TZ[S.d]*t;if(!inb(a,b))continue;for(let k=S.L;k<S.L+S.shh;k++)CANV.add(ix(a,b)*100+k*4+S.d)}}
@@ -1613,7 +1613,7 @@ function prepSigns(){CANV.clear();PRE.clear();for(let j=0;j<N;j++)for(let i=0;i<
         for(let b=j-2;b<=j+2&&!dup;b++)for(let a=i-2;a<=i+2;a++){const o=inb(a,b)&&PRE.get(ix(a,b));if(o&&o!==own&&o.slots.some(T=>!T.canvas&&T.e%16===S.e%16)){dup=true;break}}
         if(!dup)break;S.e=(S.e+1+t)%16}}}}
 function buildAll(){
-  for(const k in B)B[k].reset();for(const k in AUX)AUX[k].length=0;prepBID();CROWN.clear();prepFills();prepHeli();prepSigns();let floors=0,tallest=0;
+  for(const k in B)B[k].reset();for(const k in AUX)AUX[k].length=0;prepBID();CROWN.clear();prepFills();prepHeli();prepSigns();STAT.brandwand=STAT.kran=0;let floors=0,tallest=0;
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){const ci=ix(i,j),c=G[ci];if(!c.g&&!c.m)continue;if(isLand(c))deck(c,i,j,ci);
     if(isRoad(c))roadCell(c,i,j,ci);else if(isPlz(c))plazaCell(c,i,j,ci);else if(isPk(c))parkCell(c,i,j,ci);
     if(c.m){const{scr,slots}=PRE.get(ci);building(c,i,j,ci,scr,slots);if(scr)drawScreen(c,i,j,ci,scr);signs(c,i,j,ci,PG[c.c],slots);floors+=pc(c.m);const tp=topOf(c.m);tallest=Math.max(tallest,tp);AUX.lights.push([ci,tp])}}
@@ -2653,7 +2653,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;UT.val
   if(updWeather(dt)||atmoDirty){atmoDirty=false;computeAP();applyAP()}
   matBlink.color.setScalar(Math.sin(T*2.6)>.55?1:.08);matSign.color.setScalar(.93+.07*Math.sin(T*1.7)*(Math.random()<.02?-6:1));
   for(let a=0;a<3;a++){const ph=T/7+a*.33,f=ph%1,id=(Math.floor(ph)*3+a*2)%6;if(matAd[a].map!==tex.ads[id])matAd[a].map=tex.ads[id];matAd[a].color.setScalar(f<.04?(Math.random()<.5?2.2:.25):1);
-    const pp=T/9+a*.41,pf=pp%1,pid=(Math.floor(T/9)+a)%3;if(matAdP[a].map!==tex.adsP[pid])matAdP[a].map=tex.adsP[pid];matAdP[a].color.setScalar(pf<.035?(Math.random()<.5?2.2:.25):1.05)}
+    const pf=(T/9)%1,pid=(Math.floor(T/9)+a)%3;if(matAdP[a].map!==tex.adsP[pid])matAdP[a].map=tex.adsP[pid];matAdP[a].color.setScalar(pf<.035?(Math.random()<.5?2.2:.25):1.05)}
   for(const h of holos){const u=h.userData;u.l.rotation.y=T*.8+u.ph;u.l.rotation.x=T*.5;u.l2.rotation.y=-T*1.3;u.l.position.y=.62+Math.sin(T*1.5+u.ph)*.05}
   searchers.forEach((s,n)=>{s.rotation.y=T*.35+n*2.4});
   const ba=T*.035;blimp.position.set(Math.cos(ba)*17,11.5+Math.sin(T*.4)*.3,Math.sin(ba)*17);blimp.rotation.y=-ba-Math.PI;blimp.userData.lights.forEach(l=>l.visible=Math.sin(T*3)>0);
@@ -2664,7 +2664,8 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;UT.val
   if(!fpsDone){fpsT+=dt;if(fpsT>2){fpsN++;if(fpsT>6){fpsDone=true;const fps=fpsN/4;if(fps<24&&Q&&!qManual){setQuality(0,false);toast('Effekte reduziert, damit alles flüssig läuft')}}}}
   requestAnimationFrame(frame)}
 requestAnimationFrame(t=>{last=t;frame(t);const l=$('#load');l.style.opacity='0';setTimeout(()=>l.remove(),900)});
-window.NEON={renderer,gcarList:gcars,wishNow:()=>{wishT=0},PROG,progEval,progReset,progCommit,inArea,get heliPads(){return[...new Set(HELI.values())].length},trains,signCover,wideOf,faceHL,setHour,setWeather,nextDaytime,wth,get hour(){return hour},AP,idleState:()=>({idle,mouseXY,over:overUI(),can:canIdle()}),roadAxis,roadKind,setPullMode,killIntro,get G(){return G},set G(v){G=v},rebuild,snap,load,restore,pick,makePlan,apply,setTool,generate,state,STATS,B,undo,redo,rectPlan,extrude,pullApply,regionOf,topRegion,botRegion,sideRegion,project,setQuality,setTilt,camera,controls,hl,keys,KV,topOf,rng,segOf,get tiltOn(){return tiltOn},get gcars(){return gcars.length},get T(){return T}};
+window.NEON={renderer,   // renderer: für tests/metriken.py (Draw-Calls, Dreiecke)
+  STAT,get crowns(){return CROWN.size},gcarList:gcars,wishNow:()=>{wishT=0},PROG,progEval,progReset,progCommit,inArea,get heliPads(){return[...new Set(HELI.values())].length},trains,signCover,wideOf,faceHL,setHour,setWeather,nextDaytime,wth,get hour(){return hour},AP,idleState:()=>({idle,mouseXY,over:overUI(),can:canIdle()}),roadAxis,roadKind,setPullMode,killIntro,get G(){return G},set G(v){G=v},rebuild,snap,load,restore,pick,makePlan,apply,setTool,generate,state,STATS,B,undo,redo,rectPlan,extrude,pullApply,regionOf,topRegion,botRegion,sideRegion,project,setQuality,setTilt,camera,controls,hl,keys,KV,topOf,rng,segOf,get tiltOn(){return tiltOn},get gcars(){return gcars.length},get T(){return T}};
 }
 </script>
 <script>setTimeout(function(){var l=document.getElementById('load');if(l&&!window.NEON){document.getElementById('loadP').textContent=tr('three.js konnte nicht geladen werden. Prüfe die Verbindung und lade die Seite neu.');}},15000);</script>
