@@ -346,6 +346,39 @@ def desktop(p):
     pruefe('Neon zielt sichtbar: Wandschild, nach dem Setzen „entfernen“, Dach-Werbetafel',
            sichtbar_w and sichtbar_d and wand in ('Wandschild', 'Wall sign') and wand2 in ('Wandschild entfernen', 'Remove wall sign') and dach in ('Werbetafel aufs Dach', 'Roof billboard'),
            f'{wand} / {wand2} / {dach}')
+    # Automatische Startschilder lassen sich mit dem Neon-Werkzeug entfernen; danach bleiben sie weg, auch nach Speichern und Laden
+    pos = pg.evaluate(LEER + ''';(()=>{const cam=NEON.camera.position,DX=[1,0,-1,0],DZ=[0,1,0,-1];
+      for(let j=4;j<16;j++)for(let i=4;i<16;i++){NEON.G=Array.from({length:400},()=>({g:0,m:0,s:0,c:0,sg:[]}));NEON.G[j*20+i]={g:0,m:63,s:1,c:0,sg:[]};NEON.rebuild();
+        const au=NEON.autoSigns(i,j);if(!au||!au.length)continue;for(const[d,L]of au){const fx=i-9.5+DX[d]*.5,fz=j-9.5+DZ[d]*.5;if((cam.x-fx)*DX[d]+(cam.z-fz)*DZ[d]>0)return[i,j,d,L,fx,fz,au.length]}}return null})()''')
+    if pos:
+        i, j, d, L, fx, fz, n_auto = pos
+        pg.evaluate("NEON.setTool('neon')")
+        q = proj(pg, fx, D + L * H + H / 2, fz)
+        pg.mouse.move(q[0] - 3, q[1] - 3); pg.mouse.move(*q); pg.wait_for_timeout(250)
+        vorher = pg.evaluate("document.getElementById('lbl').textContent")
+        pg.mouse.click(*q); pg.wait_for_timeout(300)
+        nach = pg.evaluate(f"(()=>{{const c=NEON.G[{j}*20+{i}];return[c.na||0,c.sg.length,!!NEON.neonCover({i},{j},{d},{L})]}})()")
+        geladen = pg.evaluate(f"(()=>{{const s=NEON.snap();NEON.load(s);NEON.rebuild();const c=NEON.G[{j}*20+{i}];return[c.na||0,c.sg.length,!!NEON.neonCover({i},{j},{d},{L})]}})()")
+        pruefe('Startschild mit dem Neon-Werkzeug entfernbar, bleibt nach Laden weg',
+               vorher in ('Wandschild entfernen', 'Remove wall sign') and nach == [1, n_auto - 1, False] and geladen == nach,
+               f'Ziel „{vorher}“, danach na/Schilder/Treffer {nach}, geladen {geladen}')
+    else:
+        pruefe('Startschild mit dem Neon-Werkzeug entfernbar, bleibt nach Laden weg', False, 'kein automatisches Schild gefunden')
+    # Automatische Dach-Werbetafel und Fassaden-Screen lassen sich ebenfalls entfernen
+    bb = pg.evaluate(LEER + ''';(()=>{for(let j=4;j<16;j++)for(let i=4;i<16;i++){NEON.G=Array.from({length:400},()=>({g:0,m:0,s:0,c:0,sg:[]}));NEON.G[j*20+i]={g:0,m:31,s:1,c:0,sg:[]};NEON.rebuild();if(NEON.BBON.has(j*20+i))return[i,j]}return null})()''')
+    tafel = None
+    if bb:
+        pg.evaluate("NEON.setTool('neon')"); q = proj(pg, bb[0] - 9.5, D + 5 * H + .001, bb[1] - 9.5)
+        pg.mouse.move(q[0] - 3, q[1] - 3); pg.mouse.move(*q); pg.wait_for_timeout(250); pg.mouse.click(*q); pg.wait_for_timeout(300)
+        tafel = pg.evaluate(f"NEON.BBON.has({bb[1] * 20 + bb[0]})")
+    sc = pg.evaluate(LEER + ''';(()=>{const cam=NEON.camera.position,DX=[1,0,-1,0],DZ=[0,1,0,-1];for(let j=4;j<16;j++)for(let i=4;i<16;i++){NEON.G=Array.from({length:400},()=>({g:0,m:0,s:0,c:0,sg:[]}));NEON.G[j*20+i]={g:0,m:(1<<9)-1,s:1,c:0,sg:[]};NEON.rebuild();
+       for(const d of[0,1,2,3]){const c=NEON.neonCover(i,j,d,3);if(c&&c.screen){const fx=i-9.5+DX[d]*.5,fz=j-9.5+DZ[d]*.5;if((cam.x-fx)*DX[d]+(cam.z-fz)*DZ[d]>0)return[i,j,d,fx,fz]}}}return null})()''')
+    screen = None
+    if sc:
+        pg.evaluate("NEON.setTool('neon')"); q = proj(pg, sc[3], D + 3.5 * H, sc[4])
+        pg.mouse.move(q[0] - 3, q[1] - 3); pg.mouse.move(*q); pg.wait_for_timeout(250); pg.mouse.click(*q); pg.wait_for_timeout(300)
+        screen = pg.evaluate(f"(()=>{{const s=NEON.snap();NEON.load(s);NEON.rebuild();return[NEON.G[{sc[1]}*20+{sc[0]}].nsc||0,!!NEON.neonCover({sc[0]},{sc[1]},{sc[2]},3)]}})()")
+    pruefe('Automatische Dach-Werbetafel und Fassaden-Screen entfernbar', bb is not None and tafel is False and screen == [1, False], f'Tafel noch sichtbar: {tafel}, Screen nach Laden: {screen}')
     pg.evaluate("NEON.setTool('build')")
 
     # Schilder ziehen: zwei Etagen = Doppelschild, drei Felder = Leinwand; Dach über zwei Felder = doppelte Werbetafel
