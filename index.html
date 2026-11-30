@@ -1039,8 +1039,13 @@ function generate(seed){
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){if(!free(i,j))continue;
     const d=Math.hypot(i-cx,j-cz),tall=Math.max(0,1-d/(r0+.6)),rx=Math.floor((i+ox)/3),rz=Math.floor((j+oz)/3),hr=hash(rx,rz,seed);
     const st=d<r0*.38?(hr<.75?0:1):d<r0*.7?(hr<.45?1:hr<.72?3:0):(hr<.55?2:hr<.8?1:3),col=Math.floor(hash(rx,rz,seed+5)*PAL.length);
-    let h=Math.round((1+Math.pow(tall,1.35)*13)*(.55+hash(i,j,seed+9)*.7));if(st===0)h+=2;if(st===2)h=Math.min(h,4);h=clampI(h,1,MAXH);HT[ix(i,j)]=h;
-    const hc=hash(rx,rz,seed+11),cn=st===0&&hc<.45?[2,2,2,2]:(st<=1&&hc>.82)?[1,1,1,1]:undefined;g[ix(i,j)]=mkB(rng(0,h),st,col,0,cn)}
+    const flat=st<=1&&hash(rx,rz,seed+13)<.5,tR=Math.max(0,1-Math.hypot(rx*3-ox+1-cx,rz*3-oz+1-cz)/(r0+.6));   // halbe Konzern- und Megablock-Regionen einheitlich hoch: Kronen und Landeplätze entstehen
+    let h=flat?Math.round((1+Math.pow(tR,1.35)*13)*(.55+hash(rx,rz,seed+14)*.7)):Math.round((1+Math.pow(tall,1.35)*13)*(.55+hash(i,j,seed+9)*.7));if(st===0)h+=2;
+    if(st===2){const hs=hash(i,j,seed+15);h=hs<.14?5+(hs<.06?1:0):Math.min(h,4)}h=clampI(h,1,MAXH);HT[ix(i,j)]=h;   // einzelne Containerstapel höher (Silhouette am Rand, Kran)
+    const hc=hash(rx,rz,seed+11),cn=st===0&&hc<.45?[2,2,2,2]:(st<=1&&hc>.82)?[1,1,1,1]:undefined;g[ix(i,j)]=mkB(rng(0,h),st,col,0,cn);
+    if(st===1&&h<=3&&!cn&&hash(rx,rz,seed+16)<.22)g[ix(i,j)].rt=-1}   // Dachgarten-Kandidat (ganze Region), wird unten bestätigt
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const c=g[ix(i,j)];if(c.rt!==-1)continue;   // Dachgarten nur ohne höhere Nachbarn: keine Wandschilder oder Balkone über dem Garten
+    if([0,1,2,3].some(d=>{const a=i+DX[d],b=j+DZ[d];return inb(a,b)&&(HT[ix(a,b)]>HT[ix(i,j)]||g[ix(a,b)].s===3&&g[ix(a,b)].m)}))delete c.rt;else c.rt=1}   // auch nicht neben Pagoden: deren Dach kragt über
   const B_=(i,j)=>inb(i,j)&&g[ix(i,j)].m&1?g[ix(i,j)]:null;
   for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++){const c=g[ix(i,j)];if(c.g!==1||c.m||onAve(i,j))continue;   // Durchgänge über Nebenstraßen
     for(const[a,b]of[[[i-1,j],[i+1,j]],[[i,j-1],[i,j+1]]]){const A=B_(...a),Bc=B_(...b);if(A&&Bc&&HT[ix(...a)]>=3&&HT[ix(...b)]>=3&&R()<.3){const hh=2+Math.floor(R()*Math.min(4,Math.min(HT[ix(...a)],HT[ix(...b)])-1));g[ix(i,j)]=mkB(rng(1,hh),A.s,A.c,1,A.cn);break}}}
@@ -1311,10 +1316,10 @@ function building(c,i,j,ci,scr,slots=[]){
       if(scr&&scr.d===d&&k>=scr.L&&k<scr.L+3)continue;
       if(k===0){const g0=at(i+DX[d],j+DZ[d]);if(!(isWalk(g0)||isPk(g0)))onFace(B.conc,d,px,pz,0,y0+.035,.014,fw+.024,.07,.034,mul(concCol(F),.72),ci)}   // Sockel zum Boden
       {const n=at(i+DX[d],j+DZ[d]),fwl=k>0&&st!==3&&n&&n.m&&topOf(n.m)<=k&&(n.s!==st||n.c!==c.c)&&bHash(ci,30+d)<.5;   // Brandwand über einem niedrigeren fremden Nachbarn
-        if(fwl&&n.s!==3)onFace(B.dark,d,px,pz,fw*.46,y0+H/2,.05,.022,H,.022,DARK,ci);   // Fallrohr läuft bis zum Dach (schmaler Quader: bei 3 cm wie ein Rohr, ein Viertel der Dreiecke)
+        if(fwl&&n.s!==3&&st!==2)onFace(B.dark,d,px,pz,fw*.46,y0+H/2,.05,.022,H,.022,DARK,ci);   // Fallrohr läuft bis zum Dach (schmaler Quader: bei 3 cm wie ein Rohr, ein Viertel der Dreiecke)
         if(fwl&&k<=topOf(n.m)+((bHash(ci,31+d)*3)|0)){   // geschlossen nur 1–3 Etagen über dem Nachbardach, darüber normale Fassade
-        onFace(B.conc,d,px,pz,0,y0+H/2,.004,fw*.99,H,.01,mul(concCol(F),.8+hash(i,j,k,8)*.15),ci);
-        if(hash(i,j,k*4+d,11)<.55)for(const t of[0,1])onFace(B.dark,d,px,pz,fw*(t?.05+hash(i,j,k*4+d,12)*.25:-.35+hash(i,j,k*4+d,13)*.2),y0+H*(.35+hash(i,j,k*4+d,14+t)*.35),.012,.045,.045,.016,DARK2,ci);   // Maueranker unregelmäßig
+        if(st!==2)onFace(B.conc,d,px,pz,0,y0+H/2,.004,fw*.99,H,.01,mul(concCol(F),.8+hash(i,j,k,8)*.15),ci);   // Container: Wellblech bleibt sichtbar, nur die Fenster entfallen
+        if(st!==2&&hash(i,j,k*4+d,11)<.55)for(const t of[0,1])onFace(B.dark,d,px,pz,fw*(t?.05+hash(i,j,k*4+d,12)*.25:-.35+hash(i,j,k*4+d,13)*.2),y0+H*(.35+hash(i,j,k*4+d,14+t)*.35),.012,.045,.045,.016,DARK2,ci);   // Maueranker unregelmäßig
         if(k===topOf(n.m)&&hash(i,j,d,9)<.35)onFace(B.glow,d,px,pz,-fw*.1,y0+.16,.012,fw*.45,.018,.006,mul(PG[(hash(i,j,d,10)*8)|0],1.3),ci);   // Graffiti-Leuchtstreifen über dem Nachbardach
         continue}}
       if(tech&&!(scr&&scr.d===d&&k>=scr.L-1&&k<scr.L+4)){onFace(B.dark,d,px,pz,0,y0+H*.5,.004,fw*.97,H*.56,.02,mul(F,.28),ci);   // Technikgeschoss: Lamellen statt Fenster
@@ -1361,8 +1366,9 @@ function passage(c,i,j,ci,F,Gl){const x=wx(i),z=wz(j),e=.5-GAP-.05;
 // Hubschrauber-Landeplatz nur auf 2×2 gleich hohen Flachdächern desselben Gebäudes (8,5 m Platte über die Mitte des Quadrats)
 const HELI=new Map(),HPAD=[2.2,2,1.6];   // Zelle → Ankerzelle (links oben) des Landeplatzes
 function prepHeli(){HELI.clear();for(let j=0;j<N-1;j++)for(let i=0;i<N-1;i++){const cs=[ix(i,j),ix(i+1,j),ix(i,j+1),ix(i+1,j+1)],a=G[cs[0]];
-    if(!a.m||a.s===3||a.rt)continue;const tp=topOf(a.m);if(tp<6)continue;
-    if(cs.every(n=>{const c=G[n];return!HELI.has(n)&&c.m&&!c.rt&&same(c,a)&&topOf(c.m)===tp&&!(c.bb>0)})&&hash(i,j,77)<.75)cs.forEach(n=>HELI.set(n,cs[0]))}}
+    if(!a.m||a.s===3||a.rt)continue;const tp=topOf(a.m);if(tp<5)continue;const pr=a.s===0&&tp>=7?.5:.75;   // Konzern ab 7 Etagen: seltener Landeplatz, damit Kronen bleiben
+    let tower=false;for(let b=j-1;b<=j+2&&!tower;b++)for(let c2=i-1;c2<=i+2;c2++){const n=at(c2,b);if(n&&n.m&&(topOf(n.m)>tp+2||n.s===3&&topOf(n.m)>=tp-1)){tower=true;break}}if(tower)continue;   // kein Landeplatz direkt neben einem viel höheren Turm
+    if(cs.every(n=>{const c=G[n];return!HELI.has(n)&&c.m&&!c.rt&&same(c,a)&&topOf(c.m)===tp&&!(c.bb>0)})&&hash(i,j,77)<pr)cs.forEach(n=>HELI.set(n,cs[0]))}}
 // Krone nur auf Konzern-Türmen ab 7 Etagen ohne Dachgarten, Landeplatz, Werbetafel oder Eckform; gleich hohe Nachbarn desselben Gebäudes werden genauso geprüft
 const crownable=(n,ni)=>!!n&&n.m&&n.s===0&&topOf(n.m)>=7&&!n.rt&&!HELI.has(ni)&&!(n.bb>0)&&!(n.cn&&n.cn.some(v=>v));
 function segTop(c,i,j,ci,k,x,z,x0,x1,z0,z1,F,Gl,shp,isTop){
@@ -1398,10 +1404,10 @@ function segTop(c,i,j,ci,k,x,z,x0,x1,z0,z1,F,Gl,shp,isTop){
     for(const sd of[-1,1])B.glow.add(cx+sd*.16,y+.02,cz,.07,.008,.52,0,HPAD,ci);B.glow.add(cx,y+.02,cz,.32,.008,.07,0,HPAD,ci);
     for(const[a,b]of[[1,1],[1,-1],[-1,1],[-1,-1]])B.blink.add(cx+a*.78,y+.03,cz+b*.78,.05,.05,.05,0,RED,ci)}}
   else if(!c.rt&&!crown){const nAc=st===0?(tp>=6?1+(r(3)<.5?1:0):1):1+Math.floor(r(3)*2.5),q0=(r(4)*4)|0,QX=[-1,1,1,-1],QZ=[-1,-1,1,1],RQ=[2,3,0,1],
-      qx=(q,o=.22)=>rx+QX[q]*Math.max(0,w/2-o),qz=(q,o=.22)=>rz+QZ[q]*Math.max(0,dz/2-o),tank=(st===1||st===2)&&r(13)<.3,
+      qx=(q,o=.22)=>rx+QX[q]*Math.max(0,w/2-o),qz=(q,o=.22)=>rz+QZ[q]*Math.max(0,dz/2-o),anchor=BID[ci]<0||BID[ci]===ci,tank=(st===1||st===2)&&anchor&&r(13)<.3,
       fq=[0,1,2,3].map(t=>(q0+t)%4).filter(q=>!shp[RQ[q]]);let nq=0;const take=()=>nq<fq.length?fq[nq++]:-1;   // Dachaufbauten je in einem eigenen Viertel, nie über einer Eckform
     if(tank){const q=take();if(q>=0){B.dark.add(qx(q),top+.07,qz(q),.3,.14,.3,0,DARK2,ci);B.cyl.add(qx(q),top+.32,qz(q),.38,.36,.38,0,TANK,ci)}}
-    if(st<=1&&tp>=3&&r(36)<.7){const q=take();if(q>=0){const ax=qx(q,.24),az=qz(q,.24),sx=-QX[q];B.conc.add(ax,top+.13,az,.32,.26,.24,0,concCol(F),ci);B.dark.add(ax,top+.27,az,.35,.02,.27,0,DARK2,ci);   // Treppenhaus mit Tür zur Dachmitte
+    if(st<=1&&tp>=3&&anchor&&r(36)<.7){const q=take();if(q>=0){const ax=qx(q,.24),az=qz(q,.24),sx=-QX[q];B.conc.add(ax,top+.13,az,.32,.26,.24,0,concCol(F),ci);B.dark.add(ax,top+.27,az,.35,.02,.27,0,DARK2,ci);   // Treppenhaus mit Tür zur Dachmitte
       B.dark.add(ax+sx*.162,top+.09,az,.006,.16,.09,0,DARK2,ci);B.glow.add(ax+sx*.165,top+.2,az,.006,.012,.06,0,[2.2,1.8,1.1],ci)}}
     const LEDC=[[.3,2.6,.6],[2.6,1.3,.2],[2.6,.25,.2],[.4,1.6,2.6]],LIDC=[[.3,.3,.32],[.2,.22,.25],[.33,.3,.25],[.16,.18,.22]];
     if(st===2&&tp>=5&&r(42)<.6&&[-1,0,1].every(a=>[-1,0,1].every(b=>{const n=at(i+a,j+b);return!n||!n.m||topOf(n.m)<=tp}))){const q=take();if(q>=0){   // Kran auf hohen Containerstapeln
