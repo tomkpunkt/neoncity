@@ -95,6 +95,8 @@ def fortschritt(pg):
     pruefe('Außerhalb des Baugebiets wird nicht gebaut, innen schon', aussen == 0 and innen > 0, f'außen {aussen}, innen {innen}')
     erg = pg.evaluate("(()=>{const p=NEON.rectPlan({i0:0,i1:4,j0:10,j1:10,tool:'build',Lb:0,s:0,c:0}),q=NEON.rectPlan({i0:0,i1:1,j0:10,j1:10,tool:'build',Lb:0,s:0,c:0});return[p.cells.length,!!q.refuse]})()")
     pruefe('Rechteck über den Rand des Baugebiets baut innen, ganz außen wird abgelehnt', erg == [2, True], str(erg))
+    erg = pg.evaluate("(()=>{const G=NEON.G,c=G[11*20+11],f=()=>NEON.PROG.cnt.floors;NEON.progCommit();const f0=f();c.m|=2;NEON.progCommit();const f1=f();c.m&=~2;NEON.progCommit();c.m|=2;NEON.progCommit();return[f1-f0,f()-f0]})()")
+    pruefe('Abreißen und Neubauen zählt für Aufträge nur einmal', erg == [1, 1], str(erg))
     pruefe('Abgelehnter Klick legt keinen Rückgängig-Schritt an, gebauter schon', u1 == u0 and pg.evaluate('NEON.undoN') == u0 + 1, f'{u0} → {u1} → {pg.evaluate("NEON.undoN")}')
     pruefe('Auftrag „Wohnraum“ erfüllt und Stil „Konzern“ frei', erledigt == [True, True], str(erledigt))
     pg.click('#bGoals')
