@@ -121,6 +121,7 @@ Das Startviertel hat zweispurige Hauptachsen mit Brückenhäusern darüber, Nebe
   - Dachgeräte stehen auf einem dunklen Standfleck.
   - Bei Regen werden Oberseiten glatter und dunkler, Pfützen sind Mulden im Asphalt.
 - **Fahrzeuge**: Kleinwagen, Taxi, Lieferwagen, Pickup, Geländewagen, Sportwagen und Polizei stammen aus dem Kenney Car Kit. `tools/kenney_import.py` liest die GLB-Dateien, dreht sie ins Spielsystem und speichert sie kompakt in `index.html`: Positionen als int16, Normalen als int8, je Ecke eine Materialklasse aus der Kenney-Palette. Diese Klassen sind Lack, Glas, Scheinwerfer, Rücklicht, Blaulicht, Chrom und Taxischild. Der Lack bekommt die Farbe je Auto, dazu Klarlack mit Spiegelung der Neon-Umgebung und Neon-Glanz an flachen Blickwinkeln. Glas ist getönt und hat einen Reflexstreifen. Die Lichter leuchten aus der Karosse, das Blaulicht wechselt rot und blau. Die Räder sind eigene Instanzen und rollen mit. `tools/modelcard.py` erzeugt daraus das Datenblatt `docs/autos_modelcard.jpg`.
+- **Magnetbahn-Zug**: Hochgeschwindigkeitszug aus dem Kenney Train Kit: Triebkopf, Mittelwagen und ein gedrehter Triebkopf am Heck, dessen Scheinwerfer als Rücklicht rot leuchten. Auf kurzen Strecken fahren nur die beiden Köpfe. Die Drehgestelle fehlen, weil der Zug knapp über dem Fahrweg schwebt. Die Seitenfenster sind von innen erleuchtet, die Frontscheibe spiegelt das Neon. `tools/kenney_train.py` liest die GLB-Dateien und schreibt sie im selben Format wie die Autos in `index.html`.
 - **Zufall**: Alles, was zum Bau gehört, kommt aus einem Hash von Feld, Etage und Richtung. Dieselbe Stadt sieht deshalb nach dem Laden genauso aus. `Math.random` steuert nur die Optik, also Partikel, Fensterflackern, Verkehr und Texturen.
 
 ### Spielstand
@@ -178,5 +179,5 @@ Das Skript holt die Bibliotheken per `npm pack` und leitet die CDN-Adressen auf 
   - [Spielstände mit Migration](https://github.com/tomkpunkt/gamedev/blob/main/techniken/spielzustand-schreibgrenze-spielstaende/README.md) (Format 1 wird weiter gelesen)
   - [Zufall trennen](https://github.com/tomkpunkt/gamedev/blob/main/techniken/golden-master-umbau-absichern/README.md) (Logik und Optik)
   - [Playwright mit Bibliotheken aus npm](https://github.com/tomkpunkt/gamedev/blob/main/techniken/playwright-canvas-pruefung/README.md)
-- Fahrzeugmodelle: [Car Kit von Kenney](https://kenney.nl/assets/car-kit) (CC0). Danke an Kenney!
+- Fahrzeugmodelle: [Car Kit von Kenney](https://kenney.nl/assets/car-kit) (CC0), Magnetbahn: [Train Kit von Kenney](https://kenney.nl/assets/train-kit) (CC0). Danke an Kenney!
 - Alle Schilder, Werbetafeln und Namen sind frei erfunden. Es stecken keine Inhalte, Namen oder Logos aus Cyberpunk 2077 darin.
