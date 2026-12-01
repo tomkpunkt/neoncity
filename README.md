@@ -43,6 +43,8 @@ Bewegst du die Maus gut 3 Sekunden nicht, blendet sich die Oberfläche aus und d
   - **Polarlicht**: wehende grüne und violette Bänder am Nachthimmel, tagsüber unsichtbar.
 - Die Zahl am Wolken-Knopf zeigt, wie viele Wetter an sind, sobald es mehr als eines ist.
 
+Abgelehnte Aktionen zeigt der Vorschau-Geist schon beim Zielen rot mit dem Grund an, etwa außerhalb des Baugebiets. Rückgängig nennt die Zahl der geänderten Felder. Aufträge zählen je Feld nur einmal: Abreißen und Neubauen bringt keinen zusätzlichen Fortschritt.
+
 Weitere Tasten: `1`–`8` Werkzeuge, `Strg+Z` / `Strg+Y` Rückgängig und Wiederholen, `T` Tilt-Shift, `N` nächste Tageszeit (Morgen, Mittag, Abend, Nacht), `R` Regen, `M` Ton, `Leertaste` Rundflug, `P` Fotomodus, `Esc` abbrechen.
 
 ## Werkzeuge
