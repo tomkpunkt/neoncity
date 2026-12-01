@@ -380,7 +380,7 @@ const english={
   " (zu wenig Platz)": " (not enough room)",
   "Aufträge und Erfolge (J)": "Contracts and achievements (J)",
   "Aufträge und Erfolge": "Contracts and achievements",
-  "Aufträge": "Contracts","Erfolge": "Achievements","Erfolg": "Achievement","Schließen": "Close",
+  "Aufträge": "Contracts","Rückgängig · {n} Felder": "Undone · {n} cells","Wiederholt · {n} Felder": "Redone · {n} cells","Erfolge": "Achievements","Erfolg": "Achievement","Schließen": "Close",
   "Freies Bauen": "Free build","Alles frei, kein Baugebiet – Aufträge zählen weiter": "Everything unlocked, no build zone – contracts still count",
   "Auftrag erfüllt": "Contract complete","Belohnung": "Reward","Erledigt": "Done","Gesperrt": "Locked","Folgt nach „{name}“": "Follows “{name}”",
   "Aktiv": "Active","Alle Aufträge erledigt": "All contracts done","Neu freigeschaltet: {name}": "Unlocked: {name}",
@@ -1064,9 +1064,9 @@ const decode=s=>{s=s.trim();if(s.startsWith('{'))return s;s=s.replace(/^NEON[12]
 const undoS=[],redoS=[];
 function pushUndo(s){undoS.push(s||snap());if(undoS.length>100)undoS.shift();redoS.length=0;updUndo()}
 function updUndo(){$('#bUndo').disabled=!undoS.length;$('#bRedo').disabled=!redoS.length}
-function restore(json){const before=G.map(cellKey);load(json);G.forEach((c,n)=>{if(cellKey(c)!==before[n]){BIRTH[n]=T;BLV[n]=0}});rebuild();progReset();autosave()}
-function undo(){if(!undoS.length)return;redoS.push(snap());restore(undoS.pop());updUndo();sfx('down')}
-function redo(){if(!redoS.length)return;undoS.push(snap());restore(redoS.pop());updUndo();sfx('up',3)}
+function restore(json){const before=G.map(cellKey),ch=[];load(json);G.forEach((c,n)=>{if(cellKey(c)!==before[n]){BIRTH[n]=T;BLV[n]=0;ch.push(n)}});rebuild();progReset();autosave();return ch}
+function undo(){if(!undoS.length)return;redoS.push(snap());const ch=restore(undoS.pop());updUndo();sfx('down');burstCells(ch);toast(tr('Rückgängig · {n} Felder',{n:ch.length}))}
+function redo(){if(!redoS.length)return;undoS.push(snap());const ch=restore(redoS.pop());updUndo();sfx('up',3);burstCells(ch);toast(tr('Wiederholt · {n} Felder',{n:ch.length}))}
 // ============================================================ Generator
 const DNAMES=['Kanal','Neon','Hafen','Chrom','Drift','Spektrum','Dunst','Glimmer','Lotos','Kobalt'];
 function generate(seed){
@@ -2339,9 +2339,9 @@ function showRegion(r){if(!r||!r.cells.length){hl.count=0;hlLine.visible=false;r
 const lbl=$('#lbl');
 function label(t,x,y){if(!t){lbl.style.display='none';return}lbl.textContent=t;lbl.style.display='block';lbl.style.left=x+'px';lbl.style.top=y+'px'}
 const ptrs=new Map();let gest=null,lpT=0,hoverXY=null,hoverReq=0,lastPtr='mouse';
-function apply(pl){const pre=G.map(cloneCell);pl.run();const why=guardWhy(pre);if(why){G=pre;refuse(why);return}const now=T;(pl.cells||[]).forEach(n=>{BIRTH[n]=now;BLV[n]=pl.pop||0});rebuild();autosave();
-  const b=pl.box;if(b)burst(b.x,b.y+b.sy/2,b.z,pl.col,pl.snd==='down'?14:24);else burstCells(pl.cells);sfx(pl.snd,pl.lv);if(pl.snd==='down')glitch(.5);hintStep()}
-function doAction(x,y,erase){const pl=makePlan(pick(x,y),erase?'erase':state.tool);if(!pl){sfx('nope');return}if(pl.refuse){refuse(pl.refuse);return}pushUndo();apply(pl);if(lastPtr==='mouse')hover(x,y)}
+function apply(pl){const pre=G.map(cloneCell),s0=snap();pl.run();const why=guardWhy(pre);if(why){G=pre;refuse(why);return false}pushUndo(s0);const now=T;(pl.cells||[]).forEach(n=>{BIRTH[n]=now;BLV[n]=pl.pop||0});rebuild();autosave();
+  const b=pl.box;if(b)burst(b.x,b.y+b.sy/2,b.z,pl.col,pl.snd==='down'?14:24);else burstCells(pl.cells);sfx(pl.snd,pl.lv);if(pl.snd==='down')glitch(.5);hintStep();return true}
+function doAction(x,y,erase){const pl=makePlan(pick(x,y),erase?'erase':state.tool);if(!pl){sfx('nope');return}if(pl.refuse){refuse(pl.refuse);return}apply(pl);if(lastPtr==='mouse')hover(x,y)}
 function hover(x,y){if(gest)return;const hit=pick(x,y);if(state.tool==='shape'){ghost.visible=false;const r=regionOf(hit);showRegion(r);if(!r&&hit&&hit.ground&&isPk(G[ix(hit.i,hit.j)]))showGhost(makePlan(hit,'shape'));return}
   const pl=makePlan(hit,state.tool);
   if(state.tool==='paint'){
@@ -2393,13 +2393,13 @@ addEventListener('pointermove',e=>{
   else if(e.pointerType==='mouse'&&e.target!==canvas&&!gest){hoverXY=null;ghost.visible=false;showRegion(null)}});
 function endPtr(e,cancel){ptrs.delete(e.pointerId);clearTimeout(lpT);if(!ptrs.size){controls.enableRotate=true;controls.enablePan=true}
   if(!gest||e.pointerId!==gest.id)return;const g=gest;gest=null;label(null);
-  if(cancel){if((g.kind==='pull'||g.kind==='parkpull')&&g.baseSnap){restore(g.baseSnap);undoS.pop();updUndo()}ghost.visible=false;showRegion(null);return}
+  if(cancel){if((g.kind==='pull'||g.kind==='parkpull')&&g.baseSnap)restore(g.baseSnap);ghost.visible=false;showRegion(null);return}
   if(g.kind==='right'){if(!g.moved)doAction(e.clientX,e.clientY,true);return}
   if(g.kind==='orbit')return;
-  if(g.kind==='pull'){if(!g.moved)doAction(g.x,g.y,false);else if(g.delta!==0){burstCells(g.changed||g.cells);sfx(g.delta>0?'up':'down',Math.abs(g.delta)+2);autosave();hintStep()}gSnap=true;if(e.pointerType==='mouse')hover(e.clientX,e.clientY);else showRegion(null);return}
-  if(g.kind==='parkpull'){if(!g.moved)doAction(g.x,g.y,false);else if(g.lv!==g.lv0){burstCells([g.ci]);autosave();hintStep()}gSnap=true;if(e.pointerType==='mouse')hover(e.clientX,e.clientY);return}
-  if(g.kind==='rect'){if(!g.active){if(!g.moved||performance.now()-g.t<350)doAction(g.x,g.y,false);ghost.visible=false;return}const pl=rectPlan(g);if(pl){pushUndo();apply(pl)}gSnap=true;if(e.pointerType==='mouse')hover(e.clientX,e.clientY);else ghost.visible=false;return}
-  if(g.kind==='sign'){neonAim(null);if(!g.moved||!g.rect||g.rect.single){doAction(g.x,g.y,false);return}if(g.rect.ok){pushUndo();apply(signPlan(g))}else sfx('nope');if(e.pointerType==='mouse')hover(e.clientX,e.clientY);return}
+  if(g.kind==='pull'){if(!g.moved)doAction(g.x,g.y,false);else if(g.delta!==0){pushUndo(g.baseSnap);burstCells(g.changed||g.cells);sfx(g.delta>0?'up':'down',Math.abs(g.delta)+2);autosave();hintStep()}gSnap=true;if(e.pointerType==='mouse')hover(e.clientX,e.clientY);else showRegion(null);return}
+  if(g.kind==='parkpull'){if(!g.moved)doAction(g.x,g.y,false);else if(g.lv!==g.lv0){pushUndo(g.baseSnap);burstCells([g.ci]);autosave();hintStep()}gSnap=true;if(e.pointerType==='mouse')hover(e.clientX,e.clientY);return}
+  if(g.kind==='rect'){if(!g.active){if(!g.moved||performance.now()-g.t<350)doAction(g.x,g.y,false);ghost.visible=false;return}const pl=rectPlan(g);if(pl)apply(pl);gSnap=true;if(e.pointerType==='mouse')hover(e.clientX,e.clientY);else ghost.visible=false;return}
+  if(g.kind==='sign'){neonAim(null);if(!g.moved||!g.rect||g.rect.single){doAction(g.x,g.y,false);return}if(g.rect.ok)apply(signPlan(g));else sfx('nope');if(e.pointerType==='mouse')hover(e.clientX,e.clientY);return}
   if(g.kind==='click'&&!g.moved)doAction(g.x,g.y,false)}
 function signMove(e){const g=gest,hit=pick(e.clientX,e.clientY);if(!hit||hit.water||hit.ground)return;let r=g.rect;
   if(g.face==='top'){if(hit.face!=='top'||hit.k!==g.k0)return;const di=hit.i-g.i0,dj=hit.j-g.j0;
@@ -2420,7 +2420,7 @@ function signPlan(g){const r=g.rect;
     G[cells[0]].sg.push([r.d,r.L,(Math.random()*16)|0,r.w,r.h])}}}
 addEventListener('pointerup',e=>endPtr(e,false));addEventListener('pointercancel',e=>endPtr(e,true));
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-function cancelGesture(){if(!gest)return;clearTimeout(lpT);if((gest.kind==='pull'||gest.kind==='parkpull')&&gest.baseSnap){restore(gest.baseSnap);undoS.pop();updUndo()}gest=null;ghost.visible=false;showRegion(null);label(null)}
+function cancelGesture(){if(!gest)return;clearTimeout(lpT);if((gest.kind==='pull'||gest.kind==='parkpull')&&gest.baseSnap)restore(gest.baseSnap);gest=null;ghost.visible=false;showRegion(null);label(null)}
 function burstCells(cells){const c=TCOL[state.tool];(cells||[]).slice(0,12).forEach(n=>{const cc=G[n];burst(wx(n%N),D+(cc&&cc.m?topOf(cc.m)*H:0.1),wz((n/N)|0),c,8)})}
 function rectMove(e){const g=gest,cell=planeCell(e.clientX,e.clientY,g.yP);if(!cell)return;[g.i1,g.j1]=cell;if(g.i1!==g.i0||g.j1!==g.j0)g.active=true;if(!g.active)return;
   const pl=rectPlan(g);if(g.tool==='paint')showRegion(null);showGhost(pl);label(`${pl.w} × ${pl.h}`,e.clientX,e.clientY)}
@@ -2433,7 +2433,7 @@ function pullMove(e){const g=gest,p=g.hit.p;let a=project(p.x,p.y,p.z),b;
   const vx=b[0]-a[0],vy=b[1]-a[1],l2=Math.max(400,vx*vx+vy*vy),delta=Math.max(-N,Math.min(N,Math.round(((e.clientX-g.x)*vx+(e.clientY-g.y)*vy)/l2)));
   label(g.face==='top'?(delta>=0?tr('↑ {count} Etagen',{count:delta}):tr('↓ {count} Etagen',{count:-delta})):g.face==='bottom'?(delta>=0?tr('↓ {count} Etagen nach unten',{count:delta}):tr('↑ {count} Etagen weg',{count:-delta})):(delta>=0?tr('→ {count} Felder raus',{count:delta}):tr('← {count} Felder rein',{count:-delta})),e.clientX,e.clientY);
   if(delta===g.delta)return;
-  if(!g.baseSnap){g.baseSnap=snap();g.baseG=G.map(c=>({...c,sg:c.sg.slice(),cn:c.cn?c.cn.slice():undefined}));pushUndo(g.baseSnap)}
+  if(!g.baseSnap){g.baseSnap=snap();g.baseG=G.map(c=>({...c,sg:c.sg.slice(),cn:c.cn?c.cn.slice():undefined}))}
   G=g.baseG.map(c=>({...c,sg:c.sg.slice(),cn:c.cn?c.cn.slice():undefined}));
   const changed=pullApply(g,delta),why=guardWhy(g.baseG);if(why){G=g.baseG.map(cloneCell);g.delta=0;g.changed=[];label(tr(why),e.clientX,e.clientY);showArea(1.5);rebuild();showRegion(curRegion(g));return}
   const now=T,lv=g.face==='top'?Math.max(0,g.k+Math.min(0,delta)+1):g.face==='bottom'?Math.max(0,g.k-delta):g.one?g.k:Math.max(0,(segOf(G[g.cells[0]].m,g.k)||[0])[0]);
@@ -2441,7 +2441,7 @@ function pullMove(e){const g=gest,p=g.hit.p;let a=project(p.x,p.y,p.z),b;
 function parkMove(e){const g=gest,p=g.hit.p,a=project(p.x,p.y,p.z),b=project(p.x,p.y+H,p.z),vx=b[0]-a[0],vy=b[1]-a[1],l2=Math.max(400,vx*vx+vy*vy);
   const lv=clampI(g.lv0+Math.round(((e.clientX-g.x)*vx+(e.clientY-g.y)*vy)/l2),0,Math.max(g.lv0,parkMax())),c=G[g.ci];
   label(tr('{name} · Ebene {level}',{name:tr(PKN[lv]),level:lv})+(pkFit({...c,pk:lv})<lv?tr(' (zu wenig Platz)'):''),e.clientX,e.clientY);if(lv===g.lv)return;
-  if(!g.baseSnap){g.baseSnap=snap();pushUndo(g.baseSnap)}
+  if(!g.baseSnap)g.baseSnap=snap()
   c.pk=lv;BIRTH[g.ci]=T;BLV[g.ci]=0;sfx(lv>g.lv?'up':'down',lv+2);g.lv=lv;rebuild()}
 // Tastatur: gedrückt halten = weich gleiten (mit Anfahren und Ausrollen)
 const keys=new Set(),KV={x:0,z:0,r:0,zm:0},MOVEK=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e','+','-','=','pageup','pagedown','shift'];
@@ -2711,7 +2711,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;UT.val
   requestAnimationFrame(frame)}
 requestAnimationFrame(t=>{last=t;frame(t);const l=$('#load');l.style.opacity='0';setTimeout(()=>l.remove(),900)});
 window.NEON={renderer,   // renderer: für tests/metriken.py (Draw-Calls, Dreiecke)
-  STAT,get crowns(){return CROWN.size},skyList:SKYL,autoSigns:(i,j)=>autoList(G[ix(i,j)],ix(i,j)),neonCover,BBON,gcarList:gcars,PROG,progEval,progReset,progCommit,inArea,get heliPads(){return[...new Set(HELI.values())].length},trains,signCover,wideOf,faceHL,setHour,setWeather,nextDaytime,wth,get hour(){return hour},AP,idleState:()=>({idle,mouseXY,over:overUI(),can:canIdle()}),roadAxis,roadKind,setPullMode,killIntro,get G(){return G},set G(v){G=v},rebuild,snap,load,restore,pick,makePlan,apply,setTool,generate,state,STATS,B,undo,redo,rectPlan,extrude,pullApply,regionOf,topRegion,botRegion,sideRegion,project,setQuality,setTilt,camera,controls,hl,keys,KV,topOf,rng,segOf,get tiltOn(){return tiltOn},get gcars(){return gcars.length},get T(){return T}};
+  STAT,get crowns(){return CROWN.size},skyList:SKYL,autoSigns:(i,j)=>autoList(G[ix(i,j)],ix(i,j)),neonCover,BBON,gcarList:gcars,PROG,progEval,progReset,progCommit,inArea,get heliPads(){return[...new Set(HELI.values())].length},trains,signCover,wideOf,faceHL,setHour,setWeather,nextDaytime,wth,get hour(){return hour},AP,idleState:()=>({idle,mouseXY,over:overUI(),can:canIdle()}),roadAxis,roadKind,setPullMode,killIntro,get G(){return G},set G(v){G=v},rebuild,snap,load,restore,pick,makePlan,apply,setTool,generate,state,STATS,B,undo,redo,rectPlan,extrude,pullApply,regionOf,topRegion,botRegion,sideRegion,project,setQuality,setTilt,camera,controls,hl,keys,KV,topOf,rng,segOf,get tiltOn(){return tiltOn},get gcars(){return gcars.length},get undoN(){return undoS.length},get T(){return T}};
 }
 </script>
 <script>setTimeout(function(){var l=document.getElementById('load');if(l&&!window.NEON){document.getElementById('loadP').textContent=tr('three.js konnte nicht geladen werden. Prüfe die Verbindung und lade die Seite neu.');}},15000);</script>
