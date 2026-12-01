@@ -340,7 +340,7 @@ const english={
   "{count} Etage · höchster Turm {height}": "{count} floor · tallest tower {height}",
   "{count} Etagen · höchster Turm {height}": "{count} floors · tallest tower {height}",
   "Ein Finger baut und zieht Flächen · zwei Finger drehen und zoomen · lange drücken reißt ab": "Use one finger to build or drag an area · Use two to rotate or zoom · Press and hold to demolish",
-  "Linke Maustaste baut und zieht · rechte dreht · Rad zoomt · WASD schiebt · Q/E dreht": "Left-click to build or drag · Right-drag to orbit · Scroll to zoom · WASD to pan · Q/E to rotate",
+  "Linke Maustaste baut und zieht · rechts ziehen dreht · Rechtsklick reißt ab · Rad zoomt · WASD schiebt · 1–8 Werkzeug · Strg+Z zurück": "Left-click to build or drag · Right-drag to orbit · Right-click demolishes · Scroll to zoom · WASD to pan · 1–8 tools · Ctrl+Z undo",
   "Stimmung: {name}": "Ambience: {name}",
   "Regen an": "Rain on",
   "Regen aus": "Rain off",
@@ -2512,7 +2512,7 @@ function stats(){
 }
 function rebuild(){streetMarks.clear();buildAll();buildStreetGraph();rebuildAux();rebuildTrains();updLanes();rebuildPeds();rebuildGCars();stats()}
 let glitchV=0;const glitch=v=>{glitchV=Math.max(glitchV,v)};
-const hintEl=$('#hint');let hintN=0;function updateIntroHint(){hintEl.textContent=tr(coarse?'Ein Finger baut und zieht Flächen · zwei Finger drehen und zoomen · lange drücken reißt ab':'Linke Maustaste baut und zieht · rechte dreht · Rad zoomt · WASD schiebt · Q/E dreht')}
+const hintEl=$('#hint');let hintN=0;function updateIntroHint(){hintEl.textContent=tr(coarse?'Ein Finger baut und zieht Flächen · zwei Finger drehen und zoomen · lange drücken reißt ab':'Linke Maustaste baut und zieht · rechts ziehen dreht · Rechtsklick reißt ab · Rad zoomt · WASD schiebt · 1–8 Werkzeug · Strg+Z zurück')}
 updateIntroHint();
 function hintStep(){if(++hintN===4)hintEl.style.opacity='0'}
 setTimeout(()=>{if(hintN<4)hintEl.style.opacity='0'},14000);
@@ -2692,6 +2692,7 @@ areaFrame();updLocks();
 let T=0,intro=null;
 function introBirth(){const t0=T+.25;BLV.fill(0);G.forEach((c,n)=>{if(c.g||c.m)BIRTH[n]=t0+Math.hypot(wx(n%N),wz((n/N)|0))*.07+hash(n,3)*.25})}
 function killIntro(){if(intro){intro.kill();intro=null}}
+renderer.domElement.addEventListener('wheel',killIntro,{passive:true});   // Zoomen während des Kameraflugs: Flug sofort abbrechen, sonst überschreibt er das Rad
 let loaded=false;for(const key of[LS,LS1]){if(loaded)break;try{const s=localStorage.getItem(key);if(s){load(s);loaded=true}}catch(e){loaded=false}}
 if(!loaded)generate(7);
 setHour(hour);updWxUI();wxLabels();computeAP();applyAP();setQuality(Q,false);setTilt(tiltOn);onResize();introBirth();rebuild();progReset();progUI();setTool('build',true);updUndo();
