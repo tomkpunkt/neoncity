@@ -380,7 +380,7 @@ const english={
   " (zu wenig Platz)": " (not enough room)",
   "Aufträge und Erfolge (J)": "Contracts and achievements (J)",
   "Aufträge und Erfolge": "Contracts and achievements",
-  "Aufträge": "Contracts","Rückgängig · {n} Felder": "Undone · {n} cells","Wiederholt · {n} Felder": "Redone · {n} cells","Erfolge": "Achievements","Erfolg": "Achievement","Schließen": "Close",
+  "Aufträge": "Contracts","Höher geht es nicht · {n} Etagen sind das Maximum": "Can't go higher · {n} floors is the maximum"," · mehr schaltet „Grüne Lunge“ frei": " · more unlocked by “Green lung”","Rückgängig · {n} Felder": "Undone · {n} cells","Wiederholt · {n} Felder": "Redone · {n} cells","Erfolge": "Achievements","Erfolg": "Achievement","Schließen": "Close",
   "Freies Bauen": "Free build","Alles frei, kein Baugebiet – Aufträge zählen weiter": "Everything unlocked, no build zone – contracts still count",
   "Auftrag erfüllt": "Contract complete","Belohnung": "Reward","Erledigt": "Done","Gesperrt": "Locked","Folgt nach „{name}“": "Follows “{name}”",
   "Aktiv": "Active","Alle Aufträge erledigt": "All contracts done","Neu freigeschaltet: {name}": "Unlocked: {name}",
@@ -2208,7 +2208,7 @@ function wideOf(i,j){const c=at(i,j);if(!c||!c.m)return 0;const tp=topOf(c.m);if
 function makePlan(hit,tool){
   if(!hit)return null;const{i,j}=hit,ci=ix(i,j),c=G[ci],d=faceDir(hit.n),bh=!hit.water&&!hit.ground,P=(cells,box,run,snd,lv=0,pop=0)=>({cells,box,run,snd,lv,pop,col:TCOL[tool]});
   const lvBox=(a,b,k)=>colBox(a,b,D+k*H,D+(k+1)*H);
-  const addAt=(a,b,k,inh)=>{if(!inb(a,b)||k<0||k>=MAXH)return null;const n=ix(a,b),t=G[n];if(k===0&&isWalk(t))k=1;if(hasF(t,k))return null;
+  const addAt=(a,b,k,inh)=>{if(k>=MAXH)return{refuse:tr('Höher geht es nicht · {n} Etagen sind das Maximum',{n:MAXH})};if(!inb(a,b)||k<0)return null;const n=ix(a,b),t=G[n];if(k===0&&isWalk(t))k=1;if(hasF(t,k))return null;
     const s=inh?inh.s:pickS(),cc=inh?inh.c:pickC(),cn=inh?inh.cn:undefined;
     return P([n],lvBox(a,b,k),()=>{if(!t.m){t.s=s;t.c=cc;if(cn)t.cn=cn.slice();else delete t.cn}t.m|=1<<k},'up',k,k)};
   if(tool==='build'){
@@ -2247,7 +2247,8 @@ function makePlan(hit,tool){
 function rectCells(r){const o=[];for(let j=r.j0;j<=r.j1;j++)for(let i=r.i0;i<=r.i1;i++)o.push([i,j,ix(i,j)]);return o}
 function rectStart(hit,t){let yP=0,Lb=0;if(hit.water){}else if(hit.ground)yP=D+.02;else if(hit.face==='top'){yP=D+(hit.k+1)*H;Lb=t==='erase'?hit.k:hit.k+1}
   else if(hit.face==='bottom'){yP=D+hit.k*H;Lb=t==='erase'?hit.k:Math.max(0,hit.k-1)}else{yP=D+hit.k*H;Lb=hit.k}return{yP,Lb:Math.min(MAXH-1,Lb)}}
-function rectPlan(g){const r={i0:Math.min(g.i0,g.i1),i1:Math.max(g.i0,g.i1),j0:Math.min(g.j0,g.j1),j1:Math.max(g.j0,g.j1)},cells=rectCells(r),t=g.tool,Lb=g.Lb;
+function rectPlan(g){const r={i0:Math.min(g.i0,g.i1),i1:Math.max(g.i0,g.i1),j0:Math.min(g.j0,g.j1),j1:Math.max(g.j0,g.j1)},t=g.tool,Lb=g.Lb,all=rectCells(r),cells=PROG.sandbox||!['build','street','park'].includes(t)?all:all.filter(([i,j])=>inArea(i,j));   // was über das Baugebiet ragt, wird abgeschnitten statt das ganze Rechteck zu verwerfen
+  if(!cells.length)return{refuse:'Außerhalb deines Baugebiets · Aufträge vergrößern es'};
   let y0=D,y1=D+H,run,mh=1;cells.forEach(([i,j,ci])=>{mh=Math.max(mh,topOf(G[ci].m))});
   if(t==='build'){y0=D+Lb*H;y1=y0+H;run=()=>cells.forEach(([i,j,ci])=>{const c=G[ci];if(Lb===0&&(isWalk(c)||isPk(c)))return;if(!c.m){c.s=g.s;c.c=g.c;if(g.cn)c.cn=g.cn.slice();else delete c.cn}c.m|=1<<Lb})}
   else if((t==='street'||t==='park')&&g.roof){const v=t==='park'?1:2;y0=D+g.roof*H;y1=y0+.3;run=()=>cells.forEach(([i,j,ci])=>{const c=G[ci];if(c.m&&topOf(c.m)===g.roof)c.rt=v})}
@@ -2351,7 +2352,10 @@ function hover(x,y){if(gest)return;const hit=pick(x,y);if(state.tool==='shape'){
   }
   showRegion(null);showGhost(pl);
   if(state.tool==='neon'){aimSize(1,1,hit&&hit.face==='top');neonAim(pl?hit:null,x,y);ghost.visible=false}else{if(faceHL.visible)neonAim(null);if(pl&&pl.roofLbl){label(tr(pl.roofLbl),x,y);aimLbl=true}else if(aimLbl){label(null);aimLbl=false}}
+  const why=pl&&pl.refuse?pl.refuse:pl&&pl.run&&ghost.visible&&!PROG.sandbox?dryWhy(pl):null;   // schon beim Zielen zeigen, dass der Klick abgelehnt würde
+  if(why&&state.tool!=='neon'){ghostMat.color.setRGB(.55,.04,.04);ghostEdge.material.color.setRGB(1.6,.15,.1);label(tr(why),x,y);aimLbl=true;if(/Baugebiet|build zone/.test(tr(why)))showArea(.6)}
 }
+function dryWhy(pl){const pre=G.map(cloneCell);pl.run();const why=guardWhy(pre);G=pre;return why}   // Plan probehalber ausführen, Stadt bleibt unverändert
 // Ruhemodus: wird die Maus nicht bewegt, blendet die Oberfläche nach kurzer Zeit aus
 const IDLE_MS=3200;let idle=false,lastAct=performance.now(),mouseXY=null;
 const uiBoxes=()=>[...document.querySelectorAll('.top .brand,.top .btns,.daybar,.dock')].map(el=>el.getBoundingClientRect());
@@ -2398,7 +2402,7 @@ function endPtr(e,cancel){ptrs.delete(e.pointerId);clearTimeout(lpT);if(!ptrs.si
   if(g.kind==='orbit')return;
   if(g.kind==='pull'){if(!g.moved)doAction(g.x,g.y,false);else if(g.delta!==0){pushUndo(g.baseSnap);burstCells(g.changed||g.cells);sfx(g.delta>0?'up':'down',Math.abs(g.delta)+2);autosave();hintStep()}gSnap=true;if(e.pointerType==='mouse')hover(e.clientX,e.clientY);else showRegion(null);return}
   if(g.kind==='parkpull'){if(!g.moved)doAction(g.x,g.y,false);else if(g.lv!==g.lv0){pushUndo(g.baseSnap);burstCells([g.ci]);autosave();hintStep()}gSnap=true;if(e.pointerType==='mouse')hover(e.clientX,e.clientY);return}
-  if(g.kind==='rect'){if(!g.active){if(!g.moved||performance.now()-g.t<350)doAction(g.x,g.y,false);ghost.visible=false;return}const pl=rectPlan(g);if(pl)apply(pl);gSnap=true;if(e.pointerType==='mouse')hover(e.clientX,e.clientY);else ghost.visible=false;return}
+  if(g.kind==='rect'){if(!g.active){if(!g.moved||performance.now()-g.t<350)doAction(g.x,g.y,false);ghost.visible=false;return}const pl=rectPlan(g);if(pl&&pl.refuse)refuse(pl.refuse);else if(pl)apply(pl);gSnap=true;if(e.pointerType==='mouse')hover(e.clientX,e.clientY);else ghost.visible=false;return}
   if(g.kind==='sign'){neonAim(null);if(!g.moved||!g.rect||g.rect.single){doAction(g.x,g.y,false);return}if(g.rect.ok)apply(signPlan(g));else sfx('nope');if(e.pointerType==='mouse')hover(e.clientX,e.clientY);return}
   if(g.kind==='click'&&!g.moved)doAction(g.x,g.y,false)}
 function signMove(e){const g=gest,hit=pick(e.clientX,e.clientY);if(!hit||hit.water||hit.ground)return;let r=g.rect;
@@ -2439,8 +2443,8 @@ function pullMove(e){const g=gest,p=g.hit.p;let a=project(p.x,p.y,p.z),b;
   const now=T,lv=g.face==='top'?Math.max(0,g.k+Math.min(0,delta)+1):g.face==='bottom'?Math.max(0,g.k-delta):g.one?g.k:Math.max(0,(segOf(G[g.cells[0]].m,g.k)||[0])[0]);
   changed.forEach(n=>{BIRTH[n]=now;BLV[n]=lv});g.changed=changed;g.delta=delta;ghost.visible=false;rebuild();showRegion(curRegion(g));sfx(delta>0?'up':'down',Math.abs(delta)+2)}
 function parkMove(e){const g=gest,p=g.hit.p,a=project(p.x,p.y,p.z),b=project(p.x,p.y+H,p.z),vx=b[0]-a[0],vy=b[1]-a[1],l2=Math.max(400,vx*vx+vy*vy);
-  const lv=clampI(g.lv0+Math.round(((e.clientX-g.x)*vx+(e.clientY-g.y)*vy)/l2),0,Math.max(g.lv0,parkMax())),c=G[g.ci];
-  label(tr('{name} · Ebene {level}',{name:tr(PKN[lv]),level:lv})+(pkFit({...c,pk:lv})<lv?tr(' (zu wenig Platz)'):''),e.clientX,e.clientY);if(lv===g.lv)return;
+  const want=g.lv0+Math.round(((e.clientX-g.x)*vx+(e.clientY-g.y)*vy)/l2),lv=clampI(want,0,Math.max(g.lv0,parkMax())),c=G[g.ci];
+  label(tr('{name} · Ebene {level}',{name:tr(PKN[lv]),level:lv})+(pkFit({...c,pk:lv})<lv?tr(' (zu wenig Platz)'):'')+(want>lv&&lv<PKMAX?tr(' · mehr schaltet „Grüne Lunge“ frei'):''),e.clientX,e.clientY);if(lv===g.lv)return;
   if(!g.baseSnap)g.baseSnap=snap()
   c.pk=lv;BIRTH[g.ci]=T;BLV[g.ci]=0;sfx(lv>g.lv?'up':'down',lv+2);g.lv=lv;rebuild()}
 // Tastatur: gedrückt halten = weich gleiten (mit Anfahren und Ausrollen)
