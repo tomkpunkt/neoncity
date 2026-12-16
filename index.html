@@ -578,6 +578,55 @@ const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,0.1,320);
 const UT={value:0},US={value:500};
 scene.fog=new THREE.FogExp2(0x170b26,0.03);
+/*AAA-FOG*/ // ===== Exponentieller Höhennebel (Paket P6). Global über ShaderChunk statt per Material: jedes eingebaute Material mit
+// fog:true (Standard, Basic, Linien, Punkte, Sprites, popify-Materialien) bekommt ihn ohne eigene Patches, und andere Pakete,
+// die Materialien hinzufügen, müssen nichts tun. Dichte ρ(y)=A·exp(−b·|y−h0|) (symmetrisch um die Wasserlinie, damit der
+// Spiegel-Pass des Wassers denselben Weg sieht), analytisch längs Kamera→Fragment integriert; dazu der bisherige Exp²-Anteil.
+// Kosten: ein vec3-Varying und zwei exp() je Pixel. Parameter in FOGH (geteiltes Float32Array – UniformsUtils.clone kopiert
+// Arrays nicht, so hängen alle Materialien am selben Wert): x=A, y=b=1/Skalenhöhe, z=h0, w=Exp²-Dichte (für eigene Shader).
+const FOGH=new Float32Array([0,.75,0,.03]),FOGHC=new Float32Array([0,0,0]);
+const HFOG_GLSL=`uniform vec4 fogHgt;uniform vec3 fogHCol;
+float hFogSeg(float y0,float y1,float L){float b=fogHgt.y,dy=y1-y0,e0=exp(-b*y0);return L*(abs(b*dy)>1e-4?(e0-exp(-b*y1))/(b*dy):e0);}
+float hFogOD(vec3 rel){float L=length(rel),yc=cameraPosition.y-fogHgt.z,yf=yc+rel.y;
+  if(yc*yf>=0.)return fogHgt.x*hFogSeg(abs(yc),abs(yf),L);
+  float t=yc/(yc-yf);return fogHgt.x*(hFogSeg(abs(yc),0.,L*t)+hFogSeg(0.,abs(yf),L*(1.-t)));}
+float hFogT(vec3 rel){return exp(-hFogOD(rel)-fogHgt.w*fogHgt.w*dot(rel,rel));}
+`;
+THREE.ShaderChunk.fog_pars_vertex=`#ifdef USE_FOG
+varying float vFogDepth;
+varying vec3 vFogRel;
+#endif`;
+THREE.ShaderChunk.fog_vertex=`#ifdef USE_FOG
+vFogDepth=-mvPosition.z;
+vFogRel=mvPosition.xyz*mat3(viewMatrix);
+#endif`;
+THREE.ShaderChunk.fog_pars_fragment=`#ifdef USE_FOG
+uniform vec3 fogColor;
+varying float vFogDepth;
+varying vec3 vFogRel;
+#ifdef FOG_EXP2
+uniform float fogDensity;
+#else
+uniform float fogNear;
+uniform float fogFar;
+#endif
+${HFOG_GLSL}
+#endif`;
+THREE.ShaderChunk.fog_fragment=`#ifdef USE_FOG
+#ifdef FOG_EXP2
+float fogOD=fogDensity*fogDensity*vFogDepth*vFogDepth;
+#else
+float fogOD=-log(max(1.0-smoothstep(fogNear,fogFar,vFogDepth),1e-4));
+#endif
+float fogODh=hFogOD(vFogRel);
+float fogFactor=1.0-exp(-fogOD-fogODh);
+gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(fogColor,fogHCol,fogODh/max(fogOD+fogODh,1e-5)),fogFactor);
+#endif`;
+for(const k in THREE.ShaderLib){const u=THREE.ShaderLib[k].uniforms;if(u&&u.fogColor){u.fogHgt={value:FOGH};u.fogHCol={value:FOGHC}}}
+// eigene ShaderMaterials (Regen, Dampf, Schnee …): Durchlässigkeit hFogT im Vertex-Shader, Alpha damit dämpfen
+function hfogMat(mat,vRep,fRep){const s0=mat.vertexShader,f0=mat.fragmentShader;mat.uniforms.fogHgt={value:FOGH};mat.uniforms.fogHCol={value:FOGHC};
+  mat.vertexShader=HFOG_GLSL+'varying float vHfT;\n'+mat.vertexShader.replace(vRep[0],vRep[1]);mat.fragmentShader='varying float vHfT;\n'+mat.fragmentShader.replace(fRep[0],fRep[1]);
+  if(!s0.includes(vRep[0])||!f0.includes(fRep[0])){console.warn('AAA-FOG: Shader-Patch passt nicht',vRep[0]);mat.vertexShader=s0;mat.fragmentShader=f0}return mat}
 // ============================================================ Texturen
 const cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')]};
 const TX_=(c,{srgb=true,rep=false}={})=>{const t=new THREE.CanvasTexture(c);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;return t};
@@ -1367,6 +1416,19 @@ const sparks=new THREE.Points(spG,new THREE.ShaderMaterial({transparent:true,dep
   vertexShader:`attribute vec3 aCol;attribute float aLife;uniform float uScale;varying vec3 vC;varying float vL;void main(){vC=aCol;vL=aLife;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=.06*uScale/-mv.z*(.3+aLife);gl_Position=projectionMatrix*mv;}`,
   fragmentShader:`varying vec3 vC;varying float vL;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(vC*(1.-d*1.6),vL);}`}));
 sparks.frustumCulled=false;scene.add(sparks);
+/*AAA-FOG*/ // Höhennebel auch in den eigenen Shadern: Wasser (eigener Exp²-Nebel), Himmel, Skyline-Ringe und Partikel
+{const VR=['gl_Position=projectionMatrix*mv;}','gl_Position=projectionMatrix*mv;vHfT=hFogT(mv.xyz*mat3(viewMatrix));}'];
+  hfogMat(rainMat,VR,['*vF);','*vF*vHfT);']);hfogMat(snowMat,VR,['*uOp);','*uOp*vHfT);']);hfogMat(steamMat,VR,['*vA*.2);','*vA*.2*vHfT);']);
+  hfogMat(flyMat,VR,['*vA);','*vA*vHfT);']);hfogMat(sparks.material,VR,[',vL);',',vL*vHfT);']);
+  const wm=water.material,ws=wm.fragmentShader,wa='gl_FragColor=vec4(col,1.);';wm.uniforms.fogHgt={value:FOGH};wm.uniforms.fogHCol={value:FOGHC};
+  // Spiegelbild enthält den Nebel schon (symmetrische Dichte: Spiegelkamera sieht denselben Weg), daher nur die Eigenfarbe vernebeln
+  if(ws.includes(wa))wm.fragmentShader=HFOG_GLSL+ws.replace(wa,'col+=(fogHCol-uTint)*(1.-exp(-hFogOD(-eye)))*exp(-uFogD*uFogD*dot(eye,eye));'+wa);else console.warn('AAA-FOG: Wasser-Shader passt nicht');
+  const ss=skyMat.fragmentShader,sa='gl_FragColor=vec4(c,1.);}';skyMat.uniforms.fogHgt={value:FOGH};skyMat.uniforms.fogHCol={value:FOGHC};
+  if(ss.includes(sa))skyMat.fragmentShader=HFOG_GLSL+ss.replace(sa,'c=mix(fogHCol,c,exp(-hFogOD(d*150.)));'+sa);else console.warn('AAA-FOG: Himmel-Shader passt nicht');
+  scene.traverse(o=>{const m=o.material;if(!m||!m.uniforms||m.uniforms.uSil!==skylineU.uSil)return;const v0=m.vertexShader,f0=m.fragmentShader,va='gl_Position=',fa='gl_FragColor=vec4(c,t.a);';
+    if(!v0.includes(va)||!f0.includes(fa)){console.warn('AAA-FOG: Skyline-Shader passt nicht');return}m.uniforms.fogHgt={value:FOGH};m.uniforms.fogHCol={value:FOGHC};
+    m.vertexShader='varying vec3 vHfW;\n'+v0.replace(va,'vHfW=(modelMatrix*vec4(position,1.)).xyz;'+va);
+    m.fragmentShader=HFOG_GLSL+'varying vec3 vHfW;\n'+f0.replace(fa,'c=mix(fogHCol,c,exp(-hFogOD(vHfW-cameraPosition)));'+fa)})}
 function burst(x,y,z,col,n=26){for(let k=0;k<n;k++){const p=spI++%SPN,a=Math.random()*6.283,u=Math.random();spP.set([x+(Math.random()-.5)*.6,y,z+(Math.random()-.5)*.6],p*3);spV.set([Math.cos(a)*(.6+u),1.2+Math.random()*1.8,Math.sin(a)*(.6+u)],p*3);spC.set(mul(col,1.5),p*3);spL[p]=1}}
 function updSparks(dt){for(let p=0;p<SPN;p++){if(spL[p]<=0)continue;spL[p]-=dt*1.4;spV[p*3+1]-=dt*4.5;spP[p*3]+=spV[p*3]*dt;spP[p*3+1]+=spV[p*3+1]*dt;spP[p*3+2]+=spV[p*3+2]*dt;if(spL[p]<0)spL[p]=0}spG.attributes.position.needsUpdate=true;spG.attributes.aLife.needsUpdate=true;spG.attributes.aCol.needsUpdate=true}
 // ============================================================ Bau-Logik: aus dem Raster werden Bauteile
@@ -1848,6 +1910,7 @@ function pointsFrom(list,per,jit,mat){const P=[],A=[];for(const s of list)for(le
 const searchMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,uniforms:{uCol:{value:new THREE.Color(.5,.8,1.2)}},
   vertexShader:`varying float vY;void main(){vY=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform vec3 uCol;varying float vY;void main(){gl_FragColor=vec4(uCol,pow(clamp(1.-vY,0.,1.),1.8)*.07);}`});
 const searchGeo=new THREE.CylinderGeometry(1.5,.04,14,24,1,true).translate(0,7,0);
+/*AAA-FOG*/ hfogMat(searchMat,['gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}','vec4 mv=modelViewMatrix*vec4(position,1.);vHfT=exp(-hFogOD(mv.xyz*mat3(viewMatrix)));gl_Position=projectionMatrix*mv;}'],['*.07);','*.07*vHfT);']);   // Lichtkegel sind selbst „Volumenlicht“: nur Höhenanteil
 const searchers=[0,1].map(()=>{const g=new THREE.Group(),m=new THREE.Mesh(searchGeo,searchMat);m.rotation.x=.45;g.add(m);g.visible=false;scene.add(g);return g});
 function rebuildAux(){
   if(cableMesh){aux.remove(cableMesh);cableMesh.geometry.dispose();cableMesh=null}
@@ -2268,6 +2331,19 @@ function applyAP(){glassHorizon.value.copy(AP.hor);glassSky.value.copy(AP.mid);s
   skyMat.uniforms.uAur.value=wth.aurora.v*(1-AP.day)*(1-.8*wth.fog.v);skyMat.uniforms.uFlash.value=flash;
   const r=wth.rain.v;rain.visible=r>.01;rainMat.uniforms.uOp.value=.16*r*(1+.6*wth.storm.v);water.material.uniforms.uRain.value=r;
   WETU.value=Math.min(1,wth.rain.v+wth.storm.v*.5)*(1-wth.snow.v);snow.visible=wth.snow.v>.01;snowMat.uniforms.uOp.value=.85*wth.snow.v;snowMat.uniforms.uCol.value.copy(AP.hs).lerp(C('#ffffff'),.75);SNOWU.value=snowCover}
+/*AAA-FOG*/ // Höhennebel-Parameter je Tageszeit und Wetter (läuft nach jedem applyAP): Bodennebel kräftig nachts, bei Nebel, Smog
+// und Regen, schwach mittags. Farbe = Nebelfarbe, nachts von unten mit der Neon-Mischfarbe (AP.ba/AP.bb) der Stadt angeleuchtet.
+const HFOG={col:new THREE.Color(),neon:new THREE.Color()};
+function applyHFog(){const nf=1-AP.day,r=wth.rain.v,s=wth.storm.v,n=wth.snow.v,f=wth.fog.v,m=wth.smog.v;
+  const A=.006+.04*nf+.02*r+.02*s+.03*n+.08*m+.2*f;
+  const Hs=1.3+.5*r+.8*n+1.3*m+1.1*f;   // Skalenhöhe in Feldern (1 = 5 m)
+  // bei Nebel/Smog wandert ein Teil der Distanzdichte in den Bodennebel: unten dichter, Turmspitzen ragen heraus
+  const fd=Math.max(.008,AP.fd-.03*f-.012*m);scene.fog.density=fd;water.material.uniforms.uFogD.value=fd;
+  FOGH[0]=A;FOGH[1]=1/Hs;FOGH[2]=0;FOGH[3]=fd;
+  HFOG.neon.copy(AP.ba).lerp(AP.bb,.5).multiplyScalar(.1);
+  HFOG.col.copy(AP.fog).lerp(HFOG.neon,.35*nf*(1-.75*Math.max(f,m)));
+  FOGHC[0]=HFOG.col.r;FOGHC[1]=HFOG.col.g;FOGHC[2]=HFOG.col.b}
+{const ap0=applyAP;applyAP=function(){ap0();applyHFog()}}
 function updWeather(dt){let moving=false;for(const[k]of WX){const w=wth[k],to=w.on?1:0;if(w.v!==to){w.v+=Math.sign(to-w.v)*Math.min(Math.abs(to-w.v),dt/2.2);moving=true}}
   const sc=wth.snow.on?1:0;if(snowCover!==sc){snowCover+=Math.sign(sc-snowCover)*Math.min(Math.abs(sc-snowCover),dt/(sc?28:18));moving=true}
   // Gewitter: Blitze in unregelmäßigen Abständen, oft doppelt, Donner kommt verzögert
@@ -2937,6 +3013,7 @@ window.NEON={renderer,   // renderer: für tests/metriken.py (Draw-Calls, Dreiec
 /*AAA-P0*/ Object.defineProperties(window.NEON,{Q:{get(){return Q}},qManual:{get(){return qManual}},pixelRatio:{get(){return renderer.getPixelRatio()}},onQuality:{value:onQuality},precompile:{value:precompile},FB:{value:FB},
   autoRes:{get(){return FB.on},set(v){FB.on=!!v;FB.slow=FB.fast=0;if(!v&&FB.dyn<9){FB.dyn=9;onResize()}}}});   // autoRes=false: Regelung aus, Pixeldichte zurück auf den Nennwert der Stufe
 /*AAA-LICHT*/ Object.defineProperties(window.NEON,{licht:{value:LICHT},lichtBake:{value:lichtBake}});
+/*AAA-FOG*/ Object.defineProperties(window.NEON,{FOGH:{value:FOGH},FOGHC:{value:FOGHC}});   // Höhennebel-Parameter (A, 1/Skalenhöhe, h0, Exp²) und Farbe – für tests/pruefung.py
 }
 </script>
 <script>setTimeout(function(){var l=document.getElementById('load');if(l&&!window.NEON){document.getElementById('loadP').textContent=tr('three.js konnte nicht geladen werden. Prüfe die Verbindung und lade die Seite neu.');}},15000);</script>
