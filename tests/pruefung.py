@@ -109,6 +109,30 @@ def fortschritt(pg):
     pruefe('Panel zeigt Aufträge und Erfolge', karten >= 6 and abzeichen[0] >= 10 and abzeichen[1] >= 1, f'{karten} Aufträge, Abzeichen {abzeichen}')
 
 
+def licht(pg, meldungen):
+    """AAA-LICHT: Neon-Lichtkarte (P1) und Höhenkarte (P4)."""
+    erg = pg.evaluate(LEER + """;(()=>{const L=NEON.licht;L.flush();const b0=L.bakes,lum=v=>v[0]+v[1]+v[2],G=NEON.G;let leer=0;for(let x=-9;x<=9;x+=.5)for(let z=-9;z<=9;z+=.5)leer=Math.max(leer,lum(L.at(x,z)));
+      const mk=sg=>{G[10*20+10]={g:0,m:63,s:1,c:0,sg,na:1};for(const n of[11*20+10,11*20+9,11*20+11])G[n]={g:1,m:0,s:0,c:0,sg:[]};NEON.rebuild();L.flush()};
+      mk([]);const M=NEON.B.sign,n0=M.n;mk([[1,2,0]]);if(M.n<=n0)return{fehler:'kein Schild'};const o=M.n-1,sx=M.M[o*16+12],sz=M.M[o*16+14],col=Array.from(M.C.slice(o*3,o*3+3)),mit=L.at(sx,sz);mk([]);const ohne=L.at(sx,sz);
+      const d=[0,1,2].map(k=>mit[k]-ohne[k]),fern=L.at(sx+6,sz+6);return{bakes:L.bakes-b0,leer,ms:L.ms,d,col,fern:lum(fern),w:L.lm.value.image.width,on:L.on.value}})()""")
+    pruefe('Lichtkarte wird bei jedem Neubau gebacken (Textur da, leer = schwarz)', erg.get('bakes', 0) >= 3 and erg.get('w') == 128 and erg.get('leer', 1) < 1e-4 and erg.get('on') == 1, str(erg))
+    d, col = erg.get('d', [0, 0, 0]), erg.get('col', [0, 0, 0])
+    pruefe('Leuchtschild färbt die Lichtkarte daneben in seiner Farbe', sum(d) > 0.05 and d.index(max(d)) == col.index(max(col)) and erg.get('fern', 1) < 0.02, f"Zuwachs {[round(v, 3) for v in d]}, Schildfarbe {[round(v, 2) for v in col]}, fern {erg.get('fern')}, {erg.get('ms', 0):.0f} ms")
+    # P4: Höhenkarte, Sperrmaske gegen Light Leaking, Stärke je Stufe
+    erg = pg.evaluate(LEER + """;(()=>{const L=NEON.licht,G=NEON.G;G[10*20+10]={g:0,m:1023,s:0,c:0,sg:[],na:1};NEON.rebuild();L.flush();
+      return{dach:L.hAt(0.5,0.5),frei:L.hAt(7,7),fuss:L.hAt(1.1,0.5),gasse:L.hAt(1.6,0.5)}})()""")
+    pruefe('Höhenkarte: Turm mit 10 Etagen, freies Feld 0, Fassadenfuß mit Kontakt-/Himmelsverdeckung', erg['dach'][0] > 6.2 and max(erg['frei']) < 0.01 and erg['fuss'][1] > 0.5 and erg['fuss'][2] > erg['gasse'][2] > 0.1, str({k: [round(x, 2) for x in v] for k, v in erg.items()}))
+    erg = pg.evaluate(LEER + """;(()=>{const L=NEON.licht,G=NEON.G,src=[[0.5,1.0,-0.25,3,0,3,1]],lum=v=>v[0]+v[1]+v[2];
+      const mess=wand=>{for(const i of[9,10,11])G[10*20+i]=wand?{g:0,m:3,s:1,c:0,sg:[],na:1}:{g:0,m:0,s:0,c:0,sg:[]};NEON.rebuild();L.flush();const a=[L.at(0.5,-0.4),L.at(0.5,1.4)];NEON.lichtBake(src);const b=[L.at(0.5,-0.4),L.at(0.5,1.4)];return[lum(b[0])-lum(a[0]),lum(b[1])-lum(a[1])]};
+      return{offen:mess(false),wand:mess(true)}})()""")
+    o, w = erg['offen'], erg['wand']
+    pruefe('Lichtkarte leckt nicht durch Wände (Sperrmaske aus der Höhenkarte)', o[1] > 0.02 and w[0] > 0.02 and w[1] < 0.2 * o[1], f'offen vorn/hinten {o[0]:.3f}/{o[1]:.3f}, mit Wand {w[0]:.3f}/{w[1]:.3f}')
+    stufen = pg.evaluate("(()=>{const r=[];for(const q of[0,1,2]){NEON.setQuality(q,false);r.push([NEON.licht.sky.value,NEON.licht.cs.value])}NEON.setQuality(1,false);return r})()")
+    pg.wait_for_timeout(1500)
+    shader = [m for m in meldungen if 'Shader Error' in m or 'WebGLProgram' in m or 'AAA-LICHT' in m]
+    pruefe('Höhenkarten-AO je Stufe (Schonend voll, ab Hoch schwächer) und Shader fehlerfrei', stufen[0] == [1, 1] and stufen[1][0] < 1 and stufen[1] == stufen[2] and not shader, f"{stufen}; {'; '.join(shader[:2])}")
+
+
 def wxp(i):
     return i - 9.5
 
@@ -426,6 +450,90 @@ def desktop(p):
     pruefe('Wetter-Menü: mehrere gleichzeitig wählbar', offen and zu and an == 'fog,rain,snow', an)
     pruefe('Knöpfe für Regen und Stimmung sind weg', alte == [False, False], str(alte))
     pg.evaluate("['snow','fog'].forEach(k=>NEON.setWeather(k,false,true,true))")
+    # Nasse Straßen (AAA-MAT): Pfützenfüllstand folgt der Nässe, Asphalt liest das Reflector-RT nur ab Q1
+    pg.evaluate("NEON.setQuality(1,true);NEON.setWeather('rain',false,true,true);NEON.setHour(13);NEON.mat.pud=0")
+    pg.wait_for_timeout(1500)
+    trocken = pg.evaluate('[NEON.mat.pud,NEON.mat.U.stk.value]')
+    pg.evaluate("NEON.setWeather('rain',true,true,true)")
+    pg.wait_for_timeout(2500)
+    nass = pg.evaluate('[NEON.mat.pud,NEON.mat.U.stk.value,NEON.mat.U.pr.value,NEON.mat.asphProgram,NEON.mat.U.refT.value===NEON.mat.rt.texture,NEON.mat.rt.texture.generateMipmaps]')
+    pruefe('Pfützen: trocken leer und ohne Spiegelstreifen, bei Regen steigt der Füllstand', trocken == [0, 0] and nass[0] > 0 and nass[1] > 0, f'trocken {trocken}, Regen {nass[:2]}')
+    pruefe('Asphalt liest in Q1 das Reflector-RT (Mipmaps, eigenes Programm)', nass[2] == 1 and '|mat' in nass[3] and nass[4] and nass[5], str(nass[2:]))
+    rs = pg.evaluate("(()=>{const r=[];for(const q of[0,1,2]){NEON.setQuality(q,true);r.push([NEON.mat.U.pr.value,NEON.mat.rtSize[0],NEON.renderer.getPixelRatio()*innerWidth])}NEON.setQuality(1,true);return r})()")
+    pruefe('Spiegelung: Q0 aus, Q1 halbe, Q2 volle Auflösung', [x[0] for x in rs] == [0, 1, 1] and abs(rs[1][1] - rs[1][2] / 2) <= 1 and abs(rs[2][1] - rs[2][2]) <= 1, str(rs))
+    pg.evaluate("NEON.setWeather('rain',false,true,true)")
+    # Höhennebel (AAA-FOG): global in den Fog-Chunks, Parameter je Tageszeit und Wetter
+    hf = pg.evaluate("""(()=>{const gl=NEON.renderer.getContext(),ps=NEON.renderer.info.programs||[];let n=0;
+      for(const p of ps){try{if(gl.getShaderSource(p.fragmentShader).includes('hFogOD'))n++}catch(e){}}
+      return [n,ps.length,NEON.FOGH[0],NEON.FOGH[1],NEON.FOGHC[0]+NEON.FOGHC[1]+NEON.FOGHC[2]]})()""")
+    pruefe('Höhennebel: Shader enthalten ihn, Parameter gesetzt', hf[0] >= 5 and hf[2] > 0 and hf[3] > 0 and hf[4] > 0, str(hf))
+    h0 = pg.evaluate('NEON.hour')
+    def fogA(hr, wx):
+        pg.evaluate("['rain','fog','smog'].forEach(k=>NEON.setWeather(k,%s.includes(k),true,true));NEON.setHour(%s)" % (str(wx), hr))
+        pg.wait_for_timeout(400)
+        return pg.evaluate('[NEON.FOGH[0],NEON.FOGH[1]]')
+    nacht, nebel, smog, mittag = fogA(22, []), fogA(22, ['fog']), fogA(22, ['smog']), fogA(12, [])
+    pg.evaluate("NEON.setWeather('rain',true,true,true);NEON.setWeather('fog',false,true,true);NEON.setWeather('smog',false,true,true);NEON.setHour(%s)" % h0)
+    pruefe('Höhennebel: dicht bei Nacht, Nebel und Smog, dünn am Mittag', nebel[0] > 2.5 * nacht[0] and smog[0] > 1.5 * nacht[0] and mittag[0] < 0.5 * nacht[0] and nebel[1] < nacht[1],
+           f'Nacht {nacht}, Nebel {nebel}, Smog {smog}, Mittag {mittag}')
+    # Look-Abstimmung (AAA-LOOK): Neon sticht durch den Bodennebel, Nebelfarbe nachts satt statt grau, Spiegel-Knie, satte Lichtkarte
+    pg.evaluate("['rain','fog','smog'].forEach(k=>NEON.setWeather(k,false,true,true));NEON.setHour(22)")
+    pg.wait_for_timeout(600)
+    lk = pg.evaluate("""(()=>{const gl=NEON.renderer.getContext(),ps=NEON.renderer.info.programs||[];let pun=0,knie=0;
+      for(const p of ps){try{const f=gl.getShaderSource(p.fragmentShader);if(f.includes('fogHPun.z'))pun++;if(f.includes('uRefC'))knie++}catch(e){}}
+      const c=Array.from(NEON.FOGHC),mx=Math.max(...c),mn=Math.min(...c);
+      return {pun,knie,P:Array.from(NEON.FOGP),fsat:mx>0?1-mn/mx:0,rc:NEON.mat.U.rc.value,sat:NEON.licht.sat.value}})()""")
+    pg.evaluate("NEON.setWeather('rain',true,true,true);NEON.setHour(%s)" % h0)
+    pruefe('Look: Neon sticht durch den Bodennebel, Nebelfarbe nachts satt, Spiegel-Knie und satte Lichtkarte aktiv',
+           lk['pun'] >= 5 and lk['P'][2] > 0.3 and lk['fsat'] > 0.5 and lk['rc'] > 0 and lk['sat'] > 1, str(lk))
+    # Qualitätsstufen und Bildzeit-Regelung (AAA-P0)
+    pg.evaluate('NEON.autoRes=false')
+    pg.evaluate('NEON.setQuality(1,false)')
+    vor = pg.evaluate('[NEON.Q,NEON.pixelRatio,NEON.FB.dyn]')
+    pg.evaluate("document.body.classList.remove('photo')")
+    pg.wait_for_timeout(4000)
+    nach = pg.evaluate('[NEON.Q,NEON.pixelRatio,NEON.FB.dyn]')
+    soll = pg.evaluate('Math.min(devicePixelRatio,1.75)')
+    pruefe('Bildzeit-Regelung mit autoRes=false verstellt nichts', vor == nach and abs(nach[1] - soll) < 1e-6, f'vorher {vor}, nachher {nach}')
+    n0 = len(meldungen)
+    pg.evaluate('NEON.setQuality(2,true)')
+    pg.wait_for_timeout(2500)
+    q2 = pg.evaluate("[NEON.Q,document.getElementById('qLbl').textContent,NEON.pixelRatio<=Math.min(devicePixelRatio,2)+1e-6,NEON.renderer.info.render.calls,+localStorage.getItem('neonstadt-q')]")
+    neu = meldungen[n0:]
+    pruefe('Ultra (Q2) gesetzt und rendert ohne Seitenfehler', q2[0] == 2 and q2[4] == 2 and q2[1] == 'Ultra' and q2[2] and q2[3] > 0 and not neu, f"{q2}; {'; '.join(neu[:2])}")
+    zyklus = pg.evaluate("(()=>{const b=document.querySelector('[data-m=quality]'),r=[];for(let k=0;k<3;k++){b.click();r.push(NEON.Q+':'+document.getElementById('qLbl').textContent)}return r.join(',')})()")
+    pruefe('Menü schaltet Schonend → Hoch → Ultra zyklisch', zyklus in ('0:Schonend,1:Hoch,2:Ultra', '0:Low,1:High,2:Ultra'), zyklus)
+    # Kantenglättung (AAA-AA): Q0 ohne Nachglättung (nur Neon-Mindestbreite), SMAA + Szenen-MSAA in Q1/Q2, direkt nach dem OutputPass, Ping-Pong-Ziele ohne MSAA
+    aa = pg.evaluate("""(()=>{const A=NEON.aa,ps=A.composer.passes,io=ps.findIndex(p=>p.constructor.name==='OutputPass'),r=[];
+      for(const q of[0,1,2]){NEON.setQuality(q,true);r.push([q,+A.fxaa.enabled,+A.smaa.enabled,+A.ms,A.ms?A.rt.samples:0,A.composer.renderTarget1.samples+A.composer.renderTarget2.samples].join(':'))}
+      return [r.join(' '),ps.indexOf(A.smaa)===io+1&&ps.indexOf(A.fxaa)===io+2]})()""")
+    pruefe('Kantenglättung je Stufe: Q0 nur Mindestbreite, Q1 SMAA+4×MSAA, Q2 SMAA+8×MSAA (nur Szene), direkt nach OutputPass',
+           aa[0] == '0:0:0:0:0:0 1:0:1:1:4:0 2:0:1:1:8:0' and aa[1], str(aa))
+    hell = pg.evaluate("""(()=>{const r=[];for(const q of[0,2]){NEON.setQuality(q,true);NEON.aa.composer.render(0.016);const c=document.createElement('canvas');c.width=64;c.height=40;
+      const x=c.getContext('2d');x.drawImage(NEON.renderer.domElement,0,0,64,40);const d=x.getImageData(0,0,64,40).data;let s=0;for(let i=0;i<d.length;i+=4)s+=d[i]+d[i+1]+d[i+2];r.push(Math.round(s/(d.length/4*3)))}return r})()""")
+    pruefe('Bild mit FXAA (Q0) und mit SMAA+MSAA-Kopie (Q2) ist nicht leer', all(v > 3 for v in hell), str(hell))
+    pg.wait_for_timeout(1500)
+    breite = pg.evaluate("[NEON.aa.AAW.value,NEON.renderer.info.programs.some(p=>p.cacheKey.includes('aa1'))]")
+    pruefe('Mindestbreite für dünne Leucht-Instanzen aktiv (Shader-Patch kompiliert)', breite[0] >= 1 and breite[1], str(breite))
+    pg.evaluate('NEON.setQuality(1,true);NEON.autoRes=true')
+    pg.keyboard.press('Escape')
+    licht(pg, meldungen)
+    # Bau-Juice (AAA-FEEL): Abriss hinterlässt kurz Geister, Trümmer und Staub, nach spätestens 1 s ist alles weg; Bauen setzt einen Aufprall-Ring; Laden bleibt ruhig
+    pg.evaluate(LEER + ";(()=>{const G=NEON.G;for(let i=8;i<=10;i++)G[10*20+i]={g:0,m:63,s:1,c:2,sg:[]};NEON.rebuild()})()")
+    pg.wait_for_function('!NEON.feel.active', timeout=60000)
+    t0 = pg.evaluate("(()=>{const t=NEON.feel.T;NEON.apply(NEON.rectPlan({tool:'erase',i0:8,j0:10,i1:10,j1:10,Lb:3}));return t})()")
+    pg.wait_for_function(f'NEON.feel.last&&NEON.feel.last.t>={t0}', timeout=60000)
+    st = pg.evaluate("[NEON.feel.active,NEON.feel.last.ghosts,NEON.feel.last.debris,NEON.feel.last.dust,NEON.feel.ghost.count,NEON.G[10*20+9].m]")
+    pruefe('Abriss startet Ent-Pop: Geister, 6–12 Trümmer und Staub', st[0] and st[1] > 0 and 6 <= st[2] <= 12 and st[3] > 0 and st[5] == 7, str(st))
+    pg.wait_for_function('!NEON.feel.active', timeout=60000)
+    d = pg.evaluate("[NEON.feel.T-NEON.feel.last.t,NEON.feel.ghost.count,NEON.feel.ring.count,NEON.feel.dust.geometry.drawRange.count]")
+    pruefe('Abriss-Effekt ist nach höchstens 1 s weg, keine Restinstanzen', d[0] <= 1.05 and d[1:] == [0, 0, 0], f'Dauer {d[0]:.2f} s, Reste {d[1:]}')
+    pg.evaluate("NEON.apply(NEON.rectPlan({tool:'build',i0:3,j0:3,i1:5,j1:5,Lb:0,s:1,c:2}))")
+    pg.wait_for_function('NEON.feel.ring.count>0', timeout=60000)
+    ring = pg.evaluate("NEON.feel.U.value.x<1e8")
+    pg.wait_for_function('!NEON.feel.active', timeout=60000)
+    ruhig = pg.evaluate("(()=>{const a=NEON.snap();NEON.generate(3);const b=NEON.snap();NEON.load(a);NEON.rebuild();const l=NEON.feel.last;NEON.restore(b);return new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r([NEON.feel.active,NEON.feel.last===l]))))})()")
+    pruefe('Bauen: Aufprall-Ring und Aufblitzen; Laden einer Stadt startet keine Effekte', ring and ruhig == [False, True], f'Blitz {ring}, Laden {ruhig}')
     pruefe('Keine Seitenfehler (Desktop)', not meldungen, '; '.join(meldungen[:3]))
     browser.close()
 

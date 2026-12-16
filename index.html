@@ -359,6 +359,8 @@ const english={
   "Stadt-Code kopiert": "City code copied",
   "Effekte: Hoch": "Effects: High",
   "Effekte: Schonend": "Effects: Low",
+  "Effekte: Ultra": "Effects: Ultra",
+  "Ultra": "Ultra",
   "Füge einen Stadt-Code ein, den du kopiert oder bekommen hast.": "Paste a city code you copied or received.",
   "Kopieren war nicht erlaubt. Markiere den Code und kopiere ihn selbst.": "Clipboard access is unavailable. Select the code and copy it manually.",
   "Stadt geladen: {name}": "City loaded: {name}",
@@ -538,6 +540,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';   /*AAA-AA*/
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';   /*AAA-AA*/
 import { Reflector } from 'three/addons/objects/Reflector.js';
 {
 const $=s=>document.querySelector(s);
@@ -576,6 +580,60 @@ const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,0.1,320);
 const UT={value:0},US={value:500};
 scene.fog=new THREE.FogExp2(0x170b26,0.03);
+/*AAA-FOG*/ // ===== Exponentieller Höhennebel (Paket P6). Global über ShaderChunk statt per Material: jedes eingebaute Material mit
+// fog:true (Standard, Basic, Linien, Punkte, Sprites, popify-Materialien) bekommt ihn ohne eigene Patches, und andere Pakete,
+// die Materialien hinzufügen, müssen nichts tun. Dichte ρ(y)=A·exp(−b·|y−h0|) (symmetrisch um die Wasserlinie, damit der
+// Spiegel-Pass des Wassers denselben Weg sieht), analytisch längs Kamera→Fragment integriert; dazu der bisherige Exp²-Anteil.
+// Kosten: ein vec3-Varying und zwei exp() je Pixel. Parameter in FOGH (geteiltes Float32Array – UniformsUtils.clone kopiert
+// Arrays nicht, so hängen alle Materialien am selben Wert): x=A, y=b=1/Skalenhöhe, z=h0, w=Exp²-Dichte (für eigene Shader).
+const FOGH=new Float32Array([0,.75,0,.03]),FOGHC=new Float32Array([0,0,0]);
+// LOOK: Leuchtendes (Neon, Fenster, Schilder) sticht durch den Bodennebel: optische Dicke des Höhenanteils sinkt mit der Helligkeit
+// des Fragments (linear, vor dem Tone Mapping) – FOGP: x..y = Helligkeitsbereich, z = Abschwächung (0 = aus). Gegen den Grauschleier auf Neon.
+const FOGP=new Float32Array([.5,2,.75,0]);
+const HFOG_GLSL=`uniform vec4 fogHgt;uniform vec3 fogHCol;
+float hFogSeg(float y0,float y1,float L){float b=fogHgt.y,dy=y1-y0,e0=exp(-b*y0);return L*(abs(b*dy)>1e-4?(e0-exp(-b*y1))/(b*dy):e0);}
+float hFogOD(vec3 rel){float L=length(rel),yc=cameraPosition.y-fogHgt.z,yf=yc+rel.y;
+  if(yc*yf>=0.)return fogHgt.x*hFogSeg(abs(yc),abs(yf),L);
+  float t=yc/(yc-yf);return fogHgt.x*(hFogSeg(abs(yc),0.,L*t)+hFogSeg(0.,abs(yf),L*(1.-t)));}
+float hFogT(vec3 rel){return exp(-hFogOD(rel)-fogHgt.w*fogHgt.w*dot(rel,rel));}
+`;
+THREE.ShaderChunk.fog_pars_vertex=`#ifdef USE_FOG
+varying float vFogDepth;
+varying vec3 vFogRel;
+#endif`;
+THREE.ShaderChunk.fog_vertex=`#ifdef USE_FOG
+vFogDepth=-mvPosition.z;
+vFogRel=mvPosition.xyz*mat3(viewMatrix);
+#endif`;
+THREE.ShaderChunk.fog_pars_fragment=`#ifdef USE_FOG
+uniform vec3 fogColor;
+uniform vec4 fogHPun;
+varying float vFogDepth;
+varying vec3 vFogRel;
+#ifdef FOG_EXP2
+uniform float fogDensity;
+#else
+uniform float fogNear;
+uniform float fogFar;
+#endif
+${HFOG_GLSL}
+#endif`;
+THREE.ShaderChunk.fog_fragment=`#ifdef USE_FOG
+#ifdef FOG_EXP2
+float fogOD=fogDensity*fogDensity*vFogDepth*vFogDepth;
+#else
+float fogOD=-log(max(1.0-smoothstep(fogNear,fogFar,vFogDepth),1e-4));
+#endif
+float fogODh=hFogOD(vFogRel);
+fogODh*=1.0-fogHPun.z*smoothstep(fogHPun.x,fogHPun.y,max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b)));
+float fogFactor=1.0-exp(-fogOD-fogODh);
+gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(fogColor,fogHCol,fogODh/max(fogOD+fogODh,1e-5)),fogFactor);
+#endif`;
+for(const k in THREE.ShaderLib){const u=THREE.ShaderLib[k].uniforms;if(u&&u.fogColor){u.fogHgt={value:FOGH};u.fogHCol={value:FOGHC};u.fogHPun={value:FOGP}}}
+// eigene ShaderMaterials (Regen, Dampf, Schnee …): Durchlässigkeit hFogT im Vertex-Shader, Alpha damit dämpfen
+function hfogMat(mat,vRep,fRep){const s0=mat.vertexShader,f0=mat.fragmentShader;mat.uniforms.fogHgt={value:FOGH};mat.uniforms.fogHCol={value:FOGHC};
+  mat.vertexShader=HFOG_GLSL+'varying float vHfT;\n'+mat.vertexShader.replace(vRep[0],vRep[1]);mat.fragmentShader='varying float vHfT;\n'+mat.fragmentShader.replace(fRep[0],fRep[1]);
+  if(!s0.includes(vRep[0])||!f0.includes(fRep[0])){console.warn('AAA-FOG: Shader-Patch passt nicht',vRep[0]);mat.vertexShader=s0;mat.fragmentShader=f0}return mat}
 // ============================================================ Texturen
 const cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return[c,c.getContext('2d')]};
 const TX_=(c,{srgb=true,rep=false}={})=>{const t=new THREE.CanvasTexture(c);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;return t};
@@ -872,6 +930,111 @@ vec3 jc=vec3(.055,.055,.062)*(.5+.9*uDay)*(jside>.5?.75:(uwr.y>1.?.45:1.15))*(1.
 diffuseColor.rgb=mix(diffuseColor.rgb,jc,jm);}}`;
 const CSU={value:.5},glassHorizon={value:new THREE.Color()},glassSky={value:new THREE.Color()},DAYU={value:0},SNOWU={value:0},WETU={value:0};   // WETU: Nässe bei Regen (0–1); CSU: Kontaktschatten unter Simsen (Q0 voll, Q1 halb – dort hilft GTAO)
 const BOUNCE={a:{value:new THREE.Color()},b:{value:new THREE.Color()},s:{value:.5}};
+/*AAA-LICHT*/ // ===== Neon-Lichtkarte (P1): alle Leuchtquellen werden nach jedem Neubau von oben als farbige Kleckse in eine Welt-Textur
+// gesplattet und weichgezeichnet (Many-Light über eine Textur). popify liest sie über vWp.xz: Boden, Wände und Dächer nehmen die
+// Farbe naher Schilder, Fenster und Laternen an (Color Bleeding). Kosten nur beim Neubau (CPU, wenige ms), im Bild eine Texturabfrage.
+// Kanäle: rgb = Lichtfarbe (linear, HDR), a = mittlere Höhe der Quellen (für die Abschwächung nach oben/unten).
+// Tageszeit: Stärke hängt am Bounce-Stützpunkt (uBS: Nacht 0,8 → Tag 0,14), d. h. Tag/Nacht/Wetter ändern nur Uniforms, kein Neubau.
+const LM_N=128,LM_E=24;   // Texel je Seite, Kantenlänge in Welt-Einheiten (Feld ±10 plus Rand); 1 Feld ≈ 5,3 Texel (Licht ist niederfrequent)
+function lichtTex(n=LM_N){const t=new THREE.DataTexture(new Uint16Array(n*n*4),n,n,THREE.RGBAFormat,THREE.HalfFloatType);   // Half-Float: in WebGL2 immer linear filterbar (auch Handy)
+  t.magFilter=t.minFilter=THREE.LinearFilter;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;t.generateMipmaps=false;t.needsUpdate=true;return t}
+const LICHT={lm:{value:lichtTex()},on:{value:0},gain:10,bakes:0,ms:0,L:null,src:0,sat:{value:5},bk:{value:.35},k:{value:1.25}};   // LOOK: sat = Sättigungsexponent, bk = Abschwächung des Sinus-Bounce, k = Stärke
+// Leucht-Eimer, Gewicht (Helligkeit je Fläche), 1 = flach an der Fassade (Klecks vor die Fassade rücken); Blinker zählen gemittelt, Spiegel-Decals (refl) gar nicht.
+// LOOK: weiße/warm-neutrale Quellen (Werbetafeln: Instanzfarbe weiß, Farbe steckt in der Textur; Fenster, Läden, Laternen) schwächer, sonst graues Mischlicht
+const LICHT_SRC=[['win',.07,1],['winR',.07],['winC',.07],['shop',.6,1],['glow',1],['gsph',.7],['tree',.5],['strutG',.8],['ring',.8],['arch',.8],['sign',1.4],['ad',.25,1],['adP',.25,1],['blink',.25]];
+// Segmentweise Kastenfilter-Unschärfe (gleitende Summe, O(n) unabhängig vom Radius) über ch Kanäle, it Durchgänge je Richtung.
+// bar (optional, Uint8 je Texel): Licht fließt nur zwischen Texeln derselben Klasse (gegen Light Leaking durch Wände).
+function lichtBlur(A,ch,r,it,bar,n=LM_N){const P=new Float64Array((n+1)*ch),T=new Float32Array(n*ch),k=1/(2*r+1);
+  for(let pass=0;pass<it*2;pass++){const hor=pass%2===0,st=hor?1:n;
+    for(let l=0;l<n;l++){const b0=hor?l*n:l;
+      for(let s=0;s<n;){const cl=bar?bar[b0+s*st]:0;let e=s;if(bar)while(e+1<n&&bar[b0+(e+1)*st]===cl)e++;else e=n-1;
+        for(let c=0;c<ch;c++)P[s*ch+c]=0;   // Präfixsummen ab Segmentanfang: P[i+1] = Summe s..i
+        for(let i=s;i<=e;i++){const o=(b0+i*st)*ch,pi=i*ch;for(let c=0;c<ch;c++)P[pi+ch+c]=P[pi+c]+A[o+c]}
+        for(let i=s;i<=e;i++){const a=(i-r>s?i-r:s)*ch,b=((i+r<e?i+r:e)+1)*ch,ti=i*ch;for(let c=0;c<ch;c++)T[ti+c]=(P[b+c]-P[a+c])*k}
+        for(let i=s;i<=e;i++){const o=(b0+i*st)*ch,ti=i*ch;for(let c=0;c<ch;c++)A[o+c]=T[ti+c]}
+        s=e+1}}}
+  return A}
+const _lf=new Float32Array(1),_lu=new Uint32Array(_lf.buffer);
+function lichtHalf(v){_lf[0]=v;const x=_lu[0],e=((x>>>23)&255)-112;return((x>>>16)&32768)|(e<=0?0:e>30?31744:(e<<10)|((x>>>13)&1023))}   // schnell, ohne Subnormale (Werte < 6e-5 → 0)
+function lichtUpload(tex,F){const d=tex.image.data;for(let i=0;i<F.length;i++)d[i]=lichtHalf(F[i]);tex.needsUpdate=true}   // F: RGBA-Float32 in Texturgröße
+// Kastenfilter ohne Sperrmaske, ein Kanal (gleitende Summe; außerhalb = 0)
+function lichtBlur1(A,n,r,it){const T=new Float32Array(n),k=1/(2*r+1);
+  for(let p=0;p<it*2;p++){const st=p%2?n:1;for(let l=0;l<n;l++){const b=p%2?l:l*n;let acc=0;for(let i=0;i<=r&&i<n;i++)acc+=A[b+i*st];
+    for(let i=0;i<n;i++){T[i]=acc*k;if(i+r+1<n)acc+=A[b+(i+r+1)*st];if(i-r>=0)acc-=A[b+(i-r)*st]}
+    for(let i=0;i<n;i++)A[b+i*st]=T[i]}}
+  return A}
+const _lbb=new Map();   // Bounding-Box je Grundgeometrie
+function lichtEach(b,fn){if(!b||!b.n)return;let bb=_lbb.get(b.base);if(!bb){b.base.computeBoundingBox();const q=b.base.boundingBox;bb=[(q.min.x+q.max.x)/2,(q.min.y+q.max.y)/2,(q.min.z+q.max.z)/2,(q.max.x-q.min.x)/2,(q.max.y-q.min.y)/2,(q.max.z-q.min.z)/2];_lbb.set(b.base,bb)}
+  const M=b.M,[cx,cy,cz,hx,hy,hz]=bb;   // Welt-AABB je Instanz: Mitte = M·c, Halbachsen = |M|·h
+  for(let n=0;n<b.n;n++){const o=n*16,x=M[o]*cx+M[o+4]*cy+M[o+8]*cz+M[o+12],y=M[o+1]*cx+M[o+5]*cy+M[o+9]*cz+M[o+13],z=M[o+2]*cx+M[o+6]*cy+M[o+10]*cz+M[o+14];
+    const ex=Math.abs(M[o])*hx+Math.abs(M[o+4])*hy+Math.abs(M[o+8])*hz,ey=Math.abs(M[o+1])*hx+Math.abs(M[o+5])*hy+Math.abs(M[o+9])*hz,ez=Math.abs(M[o+2])*hx+Math.abs(M[o+6])*hy+Math.abs(M[o+10])*hz;
+    fn(n,x,y,z,ex,ey,ez,M,o)}}
+function lichtBake(extra){const t0=performance.now(),n=LM_N,s=n/LM_E,h0=LM_E/2,CH=5,L=new Float32Array(n*n*CH);let cnt=0;   // Kanäle: r,g,b, Σw·lum·y, Σw·lum
+  const put=(i,j,f,y,r,g,bl,w,lum)=>{if(i<0||j<0||i>=n||j>=n||!f)return;const o=(j*n+i)*CH,q=w*f;L[o]+=r*q;L[o+1]+=g*q;L[o+2]+=bl*q;L[o+3]+=lum*f*y;L[o+4]+=lum*f};
+  const splat=(x,y,z,r,g,bl,w)=>{const fx=(x+h0)*s-.5,fz=(z+h0)*s-.5,i0=Math.floor(fx),j0=Math.floor(fz),ax=fx-i0,az=fz-j0,lum=(r+g+bl)/3*w;if(!(lum>0))return;cnt++;   // bilinear auf 4 Texel
+    put(i0,j0,(1-ax)*(1-az),y,r,g,bl,w,lum);put(i0+1,j0,ax*(1-az),y,r,g,bl,w,lum);put(i0,j0+1,(1-ax)*az,y,r,g,bl,w,lum);put(i0+1,j0+1,ax*az,y,r,g,bl,w,lum)};
+  for(const[pre,wt,push]of LICHT_SRC)for(const k of B[pre]?[pre]:[0,1,2,3].map(q=>pre+q)){const b=B[k];if(!b)continue;const pl=b.base===GEO.plane;
+    lichtEach(b,(i,x,y,z,ex,ey,ez,M,o)=>{const C=b.C,a=Math.min(1,pl?Math.hypot(M[o],M[o+2])*M[o+5]:4*(ex*ey+ey*ez+ex*ez)),w=wt*a;
+      if(push){const nx=M[o+8],nz=M[o+10],nl=Math.hypot(nx,nz)||1;x+=nx/nl*.22;z+=nz/nl*.22}   // Flächen an Fassaden: Klecks vor die Fassade, auf die Straße
+      splat(x,y,z,C[i*3],C[i*3+1],C[i*3+2],w)})}
+  if(extra)for(const e of extra)splat(...e);
+  const bar=LICHT.bar?LICHT.bar():null;
+  lichtBlur(L,CH,4,2,bar);const W=lichtBlur(Float32Array.from(L),CH,9,1,bar);   // eng (≈0,7 Felder) plus weiter Hof (darauf aufgesetzt, ≈2 Felder)
+  for(let i=0;i<L.length;i++)L[i]+=.35*W[i];
+  const g=LICHT.gain*s*s*.05,F=new Float32Array(n*n*4);   // Normierung: Summe je Fläche statt je Texel (unabhängig von LM_N)
+  for(let i=0,o=0;i<n*n;i++,o+=CH){F[i*4]=L[o]*g;F[i*4+1]=L[o+1]*g;F[i*4+2]=L[o+2]*g;F[i*4+3]=L[o+4]>1e-6?L[o+3]/L[o+4]:0}
+  lichtUpload(LICHT.lm.value,F);
+  LICHT.L=L;LICHT.src=cnt;LICHT.on.value=1;LICHT.bakes++;LICHT.ms=performance.now()-t0}
+// Backen nach dem Neubau: nicht im selben Aufruf, sondern kurz danach und gebündelt (beim Ziehen baut die Stadt je Mausbewegung neu;
+// dann höchstens alle 150 ms). Das neue Bild erscheint sofort, das Licht folgt ein, zwei Bilder später. Tests: NEON.licht.flush().
+let _lT=0,_lLast=-1e9;
+function lichtSoon(){if(_lT)return;const w=Math.max(0,150-(performance.now()-_lLast));_lT=setTimeout(lichtFlush,_lLast<0?0:w)}
+function lichtFlush(){if(_lT){clearTimeout(_lT);_lT=0}_lLast=performance.now();lichtBake()}
+LICHT.flush=lichtFlush;LICHT.pending=()=>!!_lT;LICHT.SRC=LICHT_SRC;
+// Lichtkarte am Ort (x,z) nach der Normierung, für Tests: [r,g,b,Höhe]
+LICHT.at=(x,z)=>{const n=LM_N,i=Math.max(0,Math.min(n-1,Math.round((x+LM_E/2)*n/LM_E-.5))),j=Math.max(0,Math.min(n-1,Math.round((z+LM_E/2)*n/LM_E-.5))),o=(j*n+i)*5,L=LICHT.L,g=LICHT.gain*(n/LM_E)**2*.05;return L?[L[o]*g,L[o+1]*g,L[o+2]*g,L[o+4]>1e-6?L[o+3]/L[o+4]:0]:null};
+// ----- Höhenkarte (P4): top-down Max-Höhe je Texel aus den Instanz-Eimern (Welt-AABB je Instanz), im selben Neubau-Durchgang.
+// Statt Orthokamera + Tiefen-Readback (GPU-Stall) direkt aus den Instanzdaten gerastert: gleiches Ergebnis für Quader, keine Rückleserei.
+// Kanäle: r = Max-Höhe, g/b/a = Höhe weichgezeichnet (≈0,2 / 0,5 / 1,1 Felder). Daraus in popify: Himmels-Sicht (Gassen und
+// Fassadenfüße dunkler, Hemi/Env gedämpft), Kontaktschatten am Boden, Specular Occlusion (nasser Asphalt in Gassen spiegelt weniger).
+// Außerdem Sperrmaske der Lichtkarte: Gebäudekörper, die bis zum Boden reichen, trennen Straßen-Licht von Dach-Licht (kein Light Leaking).
+const HM_N=256;LICHT.hm={value:lichtTex(HM_N)};LICHT.sky={value:1};LICHT.cs={value:1};LICHT.H=null;
+const LICHT_BAR=/^(body|q|f)\d/;   // Gebäudekörper (Viertel und Füllstücke inklusive)
+function lichtHeights(){const n=HM_N,s=n/LM_E,h0=LM_E/2,HR=new Float32Array(n*n),nl=LM_N,sl=nl/LM_E,bar=new Uint8Array(nl*nl);
+  const span=(c,e,sc,N)=>[Math.max(0,Math.ceil((c-e+h0)*sc-.5)),Math.min(N-1,Math.floor((c+e+h0)*sc-.5))];
+  for(const k in B){const b=B[k];if(!b.o.cast)continue;const wall=LICHT_BAR.test(k);
+    lichtEach(b,(i,x,y,z,ex,ey,ez)=>{if(ex<.035&&ez<.035)return;const top=y+ey;   // Antennen, Seile: zu dünn
+      const[i0,i1]=span(x,ex,s,n),[j0,j1]=span(z,ez,s,n);for(let j=j0;j<=j1;j++)for(let q=i0;q<=i1;q++){const t=j*n+q;if(top>HR[t])HR[t]=top}
+      if(wall&&y-ey<D+.4){const[a0,a1]=span(x,ex-.02,sl,nl),[c0,c1]=span(z,ez-.02,sl,nl);for(let j=c0;j<=c1;j++)for(let q=a0;q<=a1;q++)bar[j*nl+q]=1}})}
+  const G1=lichtBlur1(Float32Array.from(HR),n,2,2),G2=lichtBlur1(Float32Array.from(G1),n,6,1),G3=lichtBlur1(Float32Array.from(G2),n,13,1);   // gestaffelt: jede Stufe baut auf der vorigen auf
+  const H4=new Float32Array(n*n*4);for(let i=0;i<n*n;i++){H4[i*4]=HR[i];H4[i*4+1]=G1[i];H4[i*4+2]=G2[i];H4[i*4+3]=G3[i]}
+  lichtUpload(LICHT.hm.value,H4);LICHT.H=H4;LICHT.B8=bar;return bar}
+LICHT.bar=lichtHeights;
+// Höhenkarte am Ort (x,z), für Tests: [max, eng, mittel, weit]
+LICHT.hAt=(x,z)=>{const n=HM_N,i=Math.max(0,Math.min(n-1,Math.round((x+LM_E/2)*n/LM_E-.5))),j=Math.max(0,Math.min(n-1,Math.round((z+LM_E/2)*n/LM_E-.5))),o=(j*n+i)*4,H=LICHT.H;return H?Array.from(H.subarray(o,o+4)):null};
+// Shader-Teil (aus popify für bounce/wuv-Materialien): Lichtkarte als Emission, Sinus-Bounce wird abgeschwächt, solange die Karte da ist.
+// Wände lesen die Karte 0,35 vor sich (Normale), so nehmen sie das Licht ihrer Straßenseite an; nach oben klingt es ab, nach unten kaum.
+const LICHT_SIN='totalEmissiveRadiance+=mix(uBA,uBB,bm)*bh*uBS*diffuseColor.rgb;}';
+function lichtPatch(sh){Object.assign(sh.uniforms,{uLM:LICHT.lm,uLMon:LICHT.on,uHM:LICHT.hm,uSkyK:LICHT.sky,uConK:LICHT.cs,uLMsat:LICHT.sat,uLMbk:LICHT.bk,uLMk:LICHT.k});
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uLM,uHM;uniform float uLMon,uSkyK,uConK,uLMsat,uLMbk,uLMk;');
+  // P4: nach aomap_fragment (dort wirkt sonst nur eine aoMap) indirektes Licht und Spiegelung mit der Höhenkarte dämpfen.
+  // Himmels-Sicht: Wände messen 0,55 vor sich (die Gasse bzw. das Gegenüber), Böden und Dächer am Ort; o = wie weit die Umgebung höher ist.
+  sh.fragmentShader=sh.fragmentShader.replace('#include <aomap_fragment>',`#include <aomap_fragment>
+{vec3 hnw=normalize(vNw);float hup=smoothstep(0.5,0.9,hnw.y);
+vec4 hA=texture2D(uHM,(vWp.xz+hnw.xz*0.55)/${LM_E.toFixed(1)}+0.5),hC=texture2D(uHM,vWp.xz/${LM_E.toFixed(1)}+0.5);
+float oB=clamp((hA.b-vWp.y)/1.6,0.0,1.0),oA=clamp((hA.a-vWp.y)/3.5,0.0,1.0);
+float hsky=1.0-uSkyK*(0.35*oB+0.25*oA);
+float hcon=uConK*hup*clamp((hC.g-vWp.y-0.03)/0.45,0.0,1.0);
+reflectedLight.indirectDiffuse*=hsky*(1.0-0.5*hcon);
+reflectedLight.indirectSpecular*=mix(1.0,hsky*hsky,0.7)*(1.0-0.5*hcon);
+reflectedLight.directDiffuse*=1.0-0.35*hcon;reflectedLight.directSpecular*=1.0-0.35*hcon;}`);
+  if(!sh.fragmentShader.includes(LICHT_SIN)){console.warn('AAA-LICHT: Bounce-Zeile nicht gefunden');return}
+  sh.fragmentShader=sh.fragmentShader.replace(LICHT_SIN,`totalEmissiveRadiance+=mix(uBA,uBB,bm)*bh*uBS*diffuseColor.rgb*(1.0-uLMbk*uLMon);}
+{vec3 lnw=normalize(vNw);vec4 lm=texture2D(uLM,(vWp.xz+lnw.xz*0.35)/${LM_E.toFixed(1)}+0.5);{float lmx=max(max(lm.r,lm.g),max(lm.b,1e-5));lm.rgb=lmx*pow(max(lm.rgb,0.0)/lmx,vec3(uLMsat));}   // LOOK: farbtonerhaltend satter (Nebenkanäle ^uLMsat, Hauptkanal bleibt): Mischlicht vieler Quellen wird sonst grau
+float ldh=vWp.y-lm.a,latt=exp(-max(ldh,0.0)*0.55)*exp(-max(-ldh,0.0)*0.1);
+float lnf=0.8+0.2*max(lnw.y,0.0)+0.4*max(-lnw.y,0.0)*step(0.0,ldh);
+totalEmissiveRadiance+=lm.rgb*(latt*lnf*uBS*uLMk*uLMon)*diffuseColor.rgb;}`)}
+/*AAA-LICHT Ende*/
 function popify(mat,{bounce=false,atlas=false,wuv=false,room=0,edge=false,tile=false,band=0}={}){
   if(tile&&(wuv||room)||edge&&!wuv)throw Error('popify: tile verträgt kein wuv/room, edge braucht wuv');
   mat.onBeforeCompile=sh=>{
@@ -921,6 +1084,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.8,0.84,0.92),up*clamp(uSnow*1.25-sn
 diffuseColor.rgb*=mix(0.5,1.0,smoothstep(0.05,1.1,vWp.y));
 totalEmissiveRadiance+=mix(uBA,uBB,bm)*bh*uBS*diffuseColor.rgb;}`);
     }
+    /*AAA-LICHT*/ if(bounce||wuv)lichtPatch(sh);
     // tile setzt bounce voraus (vWp) und darf nicht mit wuv/room kombiniert werden (vScl doppelt)
     if(tile)sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vScl;').replace('#include <clearcoat_normal_fragment_begin>',`{vec3 gn=normalize(cross(dFdx(vWp),dFdy(vWp)));gn*=sign(gn.y);   // Ziegeldach: Rinnen hangabwärts, Reihen mit Überstand (nur Normale)
 vec3 th=normalize(vec3(-gn.z,0.0,gn.x)+1e-5),td=normalize(cross(th,gn));td*=-sign(td.y+1e-6);
@@ -942,6 +1106,7 @@ if(abs(nl.y)<0.5){float dl=(1.0-fract((vWp.y-${D.toFixed(3)})/${H.toFixed(3)}))*
 diffuseColor.rgb*=1.0-uCS*${band===3?'0.45':'0.4'}*step(0.0,dl)*(1.0-smoothstep(0.0,${band===3?'0.14':'0.1'},dl));}`:''}}   // abgestoßene, glattere Kante fängt Licht
 #include <clearcoat_normal_fragment_begin>`);
   };
+  /*AAA-FEEL*/{const ob=mat.onBeforeCompile;mat.onBeforeCompile=sh=>{ob(sh);feelPatch(sh)}}
   mat.customProgramCacheKey=()=>'pop'+(+bounce)+(+atlas)+(+wuv)+room+(+edge)+(+tile)+band;
   return mat;
 }
@@ -956,6 +1121,30 @@ const matRoof=popify(new THREE.MeshStandardMaterial({roughness:.5,metalness:.3,f
 const matWin=[0,1,2,3].map(s=>popify(new THREE.MeshBasicMaterial({map:tex.win[s]}),{room:1}));
 const matShop=popify(new THREE.MeshBasicMaterial({map:tex.shop}),{room:2});
 const matGlow=popify(new THREE.MeshBasicMaterial());
+/*AAA-AA Mindestbreite für Leucht-Instanzen: Leisten, Röhren und Kanten im Eimer-Material matGlow (glow, gsph, tree, strutG, ring, arch)
+  sind oft schmaler als ein Pixel und krabbeln beim Drehen. Der Vertex-Shader misst je Instanz die Bildschirmbreite: die drei Achsen
+  werden in Pixel auf den Bildschirm projiziert, die längste gibt die Linienrichtung, die beiden anderen quer dazu die Breite. Liegt sie unter AAW Pixel, werden diese Achsen aufgeweitet (höchstens 6×)
+  und die Helligkeit im selben Verhältnis gesenkt (gleiche Lichtmenge pro Bild). Kostet nur ein paar Vertex-Befehle.*/
+const AAW={value:1};
+function aaThin(mat){const ob=mat.onBeforeCompile,ok=mat.customProgramCacheKey;
+  mat.onBeforeCompile=(sh,r)=>{ob(sh,r);sh.uniforms.uAAs=US;sh.uniforms.uAAw=AAW;
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uAAs,uAAw;varying float vAAk;').replace('#include <begin_vertex>',`#include <begin_vertex>
+vAAk=1.0;
+#ifdef USE_INSTANCING
+if(uAAw>0.0){vec4 ac=viewMatrix*modelMatrix*instanceMatrix[3];float aD=max(-ac.z,0.05),ak=uAAs/aD;mat3 aV=mat3(viewMatrix)*mat3(modelMatrix);
+vec3 b0=aV*instanceMatrix[0].xyz,b1=aV*instanceMatrix[1].xyz,b2=aV*instanceMatrix[2].xyz;
+vec2 s0=(b0.xy+ac.xy*b0.z/aD)*ak,s1=(b1.xy+ac.xy*b1.z/aD)*ak,s2=(b2.xy+ac.xy*b2.z/aD)*ak;
+vec3 ae=vec3(length(s0),length(s1),length(s2));float am=max(ae.x,max(ae.y,ae.z));
+vec3 kp=ae.x>=am?vec3(1.0,0.0,0.0):(ae.y>=am?vec3(0.0,1.0,0.0):vec3(0.0,0.0,1.0));
+vec2 sl=kp.x>0.5?s0:(kp.y>0.5?s1:s2),an=vec2(-sl.y,sl.x)/max(am,1e-6);
+float aw=dot(abs(vec3(dot(s0,an),dot(s1,an),dot(s2,an))),vec3(1.0)-kp);
+if(aw<uAAw&&aw>1e-4){float ag=min(uAAw/aw,6.0);
+transformed*=mix(vec3(ag),vec3(1.0),kp);vAAk=1.0/ag;}}
+#endif`);
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vAAk;').replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=vAAk;')};
+  mat.customProgramCacheKey=()=>ok()+'aa1';return mat}
+aaThin(matGlow);
+/*AAA-AA Ende*/
 const matRefl=popify(new THREE.MeshBasicMaterial({map:tex.refl,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));   // Lichtspiegelung auf nassem Boden
 const matLeaf=popify(new THREE.MeshStandardMaterial({roughness:.85,metalness:0,flatShading:true,envMapIntensity:.35}),{bounce:true});   // echtes Laub im Park
 const matSign=popify(new THREE.MeshBasicMaterial({map:tex.atlas,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}),{atlas:true});
@@ -1065,8 +1254,8 @@ const undoS=[],redoS=[];
 function pushUndo(s){undoS.push(s||snap());if(undoS.length>100)undoS.shift();redoS.length=0;updUndo()}
 function updUndo(){$('#bUndo').disabled=!undoS.length;$('#bRedo').disabled=!redoS.length}
 function restore(json){const before=G.map(cellKey),ch=[];load(json);G.forEach((c,n)=>{if(cellKey(c)!==before[n]){BIRTH[n]=T;BLV[n]=0;ch.push(n)}});rebuild();progReset();autosave();return ch}
-function undo(){if(!undoS.length)return;redoS.push(snap());const ch=restore(undoS.pop());updUndo();sfx('down');burstCells(ch);toast(tr('Rückgängig · {n} Felder',{n:ch.length}))}
-function redo(){if(!redoS.length)return;undoS.push(snap());const ch=restore(redoS.pop());updUndo();sfx('up',3);burstCells(ch);toast(tr('Wiederholt · {n} Felder',{n:ch.length}))}
+function undo(){if(!undoS.length)return;redoS.push(snap());feelArm();const ch=restore(undoS.pop());updUndo();sfx('down');burstCells(ch);toast(tr('Rückgängig · {n} Felder',{n:ch.length}))}
+function redo(){if(!redoS.length)return;undoS.push(snap());feelArm();const ch=restore(redoS.pop());updUndo();sfx('up',3);burstCells(ch);toast(tr('Wiederholt · {n} Felder',{n:ch.length}))}
 // ============================================================ Generator
 const DNAMES=['Kanal','Neon','Hafen','Chrom','Drift','Spektrum','Dunst','Glimmer','Lotos','Kobalt'];
 function generate(seed){
@@ -1172,6 +1361,60 @@ const water=new Reflector(waterGeo,{clipBias:.003,textureWidth:512,textureHeight
 water.rotation.x=-Math.PI/2;water.material.uniforms.uTime=UT;scene.add(water);
 {const ob=water.onBeforeRender;water.onBeforeRender=function(r,sc,c){const v=rain.visible,h=hl.visible,g=ghost.visible,sv=snow.visible;rain.visible=hl.visible=ghost.visible=snow.visible=false;ob.call(this,r,sc,c);rain.visible=v;hl.visible=h;ghost.visible=g;snow.visible=sv}}   // Regen und Vorschau nicht spiegeln
 const waterLow=new THREE.Mesh(waterGeo,new THREE.MeshStandardMaterial({color:0x05060c,roughness:.18,metalness:.85,envMapIntensity:1}));waterLow.rotation.x=-Math.PI/2;scene.add(waterLow);
+/*AAA-MAT*/ // ===== Nasse Straßen: geteilte Planarspiegelung, Pfützen mit Füllstand, Regenringe, glossy per Mip-Stufe
+// Der Wasser-Reflector rendert seine Spiegelung für die Ebene der Straßen/Plätze (y=D+0.012) statt y=0: Asphalt liest das
+// RT exakt, das 0,15 tiefer liegende Wasser liest es mit kleinem Versatz (unter den Wellen unsichtbar). Kein zweiter Szenen-Render.
+// Q0: kein Reflector (Fake-Streifen + Env), Q1: halbe Auflösung, Q2: volle Auflösung. Mips des RT = Unschärfe nach Rauheit.
+const MATY=D+.012,MATU={refT:{value:water.getRenderTarget().texture},refM:{value:new THREE.Matrix4()},pr:{value:0},pud:{value:0},lod:{value:6},stk:{value:0},lk:{value:1.2},rc:{value:1}};   // LOOK: lk = Mip-Unschärfe je Rauheit (vorher 1,7), rc = Knie der Spiegelhelligkeit
+const MAT={pud:-1,tgt:0};
+{const rt=water.getRenderTarget(),t=rt.texture;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter}
+function matRS(){return Q>=2?1:.5}   // Reflector-Auflösung relativ zum Bild
+{const ob=water.onBeforeRender,inv=new THREE.Matrix4();water.onBeforeRender=function(r,sc,c){
+  if(sc.overrideMaterial)return;   // GTAO-Normal-Pass u. ä.: nicht neu spiegeln (sonst stünden Normalen im RT, das der Asphalt liest; spart einen Szenen-Render)
+  const a=B.asph&&B.asph.mesh,f=B.refl&&B.refl.mesh,av=a&&a.visible,fv=f&&f.visible,e=this.matrixWorld.elements,y0=e[13];
+  if(a)a.visible=false;if(f)f.visible=false;e[13]=MATY;   // Asphalt nicht in sein eigenes RT (Feedback-Loop), Fake-Streifen nicht doppelt
+  ob.call(this,r,sc,c);
+  MATU.refM.value.copy(this.material.uniforms.textureMatrix.value).multiply(inv.copy(this.matrixWorld).invert());
+  e[13]=y0;if(a)a.visible=av;if(f)f.visible=fv}}
+{const ob=matAsph.onBeforeCompile,ok=matAsph.customProgramCacheKey;
+  matAsph.onBeforeCompile=(sh,r)=>{ob(sh,r);
+    sh.uniforms.uRefT=MATU.refT;sh.uniforms.uRefM=MATU.refM;sh.uniforms.uPR=MATU.pr;sh.uniforms.uPud=MATU.pud;sh.uniforms.uRefLod=MATU.lod;sh.uniforms.uRefLk=MATU.lk;sh.uniforms.uRefC=MATU.rc;sh.uniforms.uRainP=water.material.uniforms.uRain;sh.uniforms.uTimeP=UT;
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
+uniform sampler2D uRefT;uniform mat4 uRefM;uniform float uPR,uPud,uRefLod,uRefLk,uRefC,uRainP,uTimeP;`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+float mPud=0.0;vec2 mRip=vec2(0.0);bool mTop=normalize(vNw).y>0.9&&vWp.y>${(MATY-.004).toFixed(3)};
+if(mTop&&uPud>0.001){   // Pfütze = Mulde der Asphaltkarte unter dem Wasserstand (Height-Based Blending)
+float dep=clamp((0.77-texture2D(roughnessMap,vRoughnessMapUv).g)/0.65,0.0,1.0),th=1.02-0.85*uPud;
+mPud=smoothstep(th,th+0.22,dep);
+if(mPud>0.0){
+if(uRainP>0.0){vec2 cu=vWp.xz*7.0;float fp=max(fwidth(cu.x),fwidth(cu.y));   // Regenringe wie im Wasser-Shader
+if(fp<0.22){vec2 cl=floor(cu);float sd=fract(dot(fract(cl*vec2(.1031,.11369)),vec2(17.13,31.71)));
+vec2 dl=fract(cu)-(.32+.36*fract(sd*vec2(13.7,21.3)));float rd=length(dl),ag=fract(uTimeP*(.7+.4*sd)+sd);
+float rg=1.-smoothstep(.012,.035+fp,abs(rd-.28*ag));mRip=dl/max(rd,.012)*rg*(1.-ag)*(1.-smoothstep(.06,.22,fp))*uRainP;}}
+normal=normalize(mix(normal,nonPerturbedNormal,mPud)+(viewMatrix*vec4(mRip.x,0.0,mRip.y,0.0)).xyz*0.5*mPud);
+roughnessFactor=mix(roughnessFactor,uPR>0.0?0.04:0.2,mPud);diffuseColor.rgb*=mix(1.0,0.65,mPud);}}   // ohne Planar (Q0) bleibt die Pfütze etwas rau: die Env-Box soll nicht scharf erscheinen
+float mAmt=0.0;
+if(mTop&&uPR>0.0&&(uWet>0.0||mPud>0.0)){float gr=pow(1.0-clamp(normalize(cameraPosition-vWp).y,0.0,1.0),3.0),ro=clamp(roughnessFactor,0.04,1.0);
+mAmt=uPR*(mPud*(0.38+0.6*gr)+(1.0-mPud)*uWet*pow(1.0-ro,2.0)*(0.22+0.6*gr));}`).replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
+#if defined( RE_IndirectSpecular )
+radiance*=1.0-mAmt;   // Planarspiegelung ersetzt dort die Env-Box
+#endif`).replace('#include <opaque_fragment>',`if(mAmt>0.0){   // Planarspiegelung: klar in Pfützen, nass-glossy daneben
+float ro=clamp(roughnessFactor,0.04,1.0),amt=mAmt;
+vec4 pc=uRefM*vec4(vWp,1.0);vec2 uv=clamp(pc.xy/pc.w+(normal.xy-nonPerturbedNormal.xy)*0.05+mRip*0.012,0.0,1.0);
+vec3 rc=textureLod(uRefT,uv,clamp((ro-0.04)*uRefLod*uRefLk,0.0,uRefLod)).rgb;
+{float rl=max(rc.r,max(rc.g,rc.b));rc*=rl/(rl+uRefC+1e-6);}   // LOOK: weiches Knie – Neon und Scheinwerfer spiegeln, matter Nebelhimmel kaum (sonst graue Pfützen)
+outgoingLight=outgoingLight*(1.0-0.3*amt)+rc*amt;}
+#include <opaque_fragment>`)};
+  matAsph.customProgramCacheKey=()=>ok()+'|mat'}
+{const ob=matRefl.onBeforeCompile,ok=matRefl.customProgramCacheKey;   // Fake-Streifen (lange schmale Quads) hängen an WETU, Lampenflecken nicht
+  matRefl.onBeforeCompile=(sh,r)=>{ob(sh,r);sh.uniforms.uStk=MATU.stk;
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying float vStk;').replace('vWp=(modelMatrix*mvPosition).xyz;','vWp=(modelMatrix*mvPosition).xyz;\nvStk=0.0;\n#ifdef USE_INSTANCING\nvStk=step(0.2,abs(length(instanceMatrix[0].xyz)-length(instanceMatrix[2].xyz)));\n#endif');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vStk;uniform float uStk;').replace('#include <opaque_fragment>','outgoingLight*=mix(1.0,uStk,vStk);\n#include <opaque_fragment>')};
+  matRefl.customProgramCacheKey=()=>ok()+'|mat'}
+function matUpd(dt){MAT.tgt=WETU.value;   // Füllstand: steigt in ~25 s, trocknet in ~45 s
+  if(MAT.pud<0)MAT.pud=MAT.tgt;else MAT.pud+=Math.max(-dt/45,Math.min(dt/25,MAT.tgt-MAT.pud));
+  MATU.pud.value=MAT.pud;MATU.pr.value=Q>=1?1:0;MATU.stk.value=WETU.value*(Q>=1?.35:1);
+  const rt=water.getRenderTarget();MATU.lod.value=Math.max(1,Math.floor(Math.log2(Math.max(rt.width,rt.height)))-1)}
+/*AAA-MAT Ende*/
 // ============================================================ Partikel: Regen, Dampf, Glühwürmchen, Funken
 const rainN=6500,rp=new Float32Array(rainN*6),re=new Float32Array(rainN*2);
 for(let n=0;n<rainN;n++){const ra=13*Math.sqrt(Math.random()),an=Math.random()*6.2832,x=Math.cos(an)*ra,y=Math.random()*11,z=Math.sin(an)*ra;rp.set([x,y,z,x,y,z],n*6);re[n*2+1]=1}
@@ -1207,8 +1450,144 @@ const sparks=new THREE.Points(spG,new THREE.ShaderMaterial({transparent:true,dep
   vertexShader:`attribute vec3 aCol;attribute float aLife;uniform float uScale;varying vec3 vC;varying float vL;void main(){vC=aCol;vL=aLife;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=.06*uScale/-mv.z*(.3+aLife);gl_Position=projectionMatrix*mv;}`,
   fragmentShader:`varying vec3 vC;varying float vL;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(vC*(1.-d*1.6),vL);}`}));
 sparks.frustumCulled=false;scene.add(sparks);
+/*AAA-FOG*/ // Höhennebel auch in den eigenen Shadern: Wasser (eigener Exp²-Nebel), Himmel, Skyline-Ringe und Partikel
+{const VR=['gl_Position=projectionMatrix*mv;}','gl_Position=projectionMatrix*mv;vHfT=hFogT(mv.xyz*mat3(viewMatrix));}'];
+  hfogMat(rainMat,VR,['*vF);','*vF*vHfT);']);hfogMat(snowMat,VR,['*uOp);','*uOp*vHfT);']);hfogMat(steamMat,VR,['*vA*.2);','*vA*.2*vHfT);']);
+  hfogMat(flyMat,VR,['*vA);','*vA*vHfT);']);hfogMat(sparks.material,VR,[',vL);',',vL*vHfT);']);
+  const wm=water.material,ws=wm.fragmentShader,wa='gl_FragColor=vec4(col,1.);';wm.uniforms.fogHgt={value:FOGH};wm.uniforms.fogHCol={value:FOGHC};
+  // Spiegelbild enthält den Nebel schon (symmetrische Dichte: Spiegelkamera sieht denselben Weg), daher nur die Eigenfarbe vernebeln
+  if(ws.includes(wa))wm.fragmentShader=HFOG_GLSL+ws.replace(wa,'col+=(fogHCol-uTint)*(1.-exp(-hFogOD(-eye)))*exp(-uFogD*uFogD*dot(eye,eye));'+wa);else console.warn('AAA-FOG: Wasser-Shader passt nicht');
+  const ss=skyMat.fragmentShader,sa='gl_FragColor=vec4(c,1.);}';skyMat.uniforms.fogHgt={value:FOGH};skyMat.uniforms.fogHCol={value:FOGHC};
+  if(ss.includes(sa))skyMat.fragmentShader=HFOG_GLSL+ss.replace(sa,'c=mix(fogHCol,c,exp(-hFogOD(d*150.)));'+sa);else console.warn('AAA-FOG: Himmel-Shader passt nicht');
+  scene.traverse(o=>{const m=o.material;if(!m||!m.uniforms||m.uniforms.uSil!==skylineU.uSil)return;const v0=m.vertexShader,f0=m.fragmentShader,va='gl_Position=',fa='gl_FragColor=vec4(c,t.a);';
+    if(!v0.includes(va)||!f0.includes(fa)){console.warn('AAA-FOG: Skyline-Shader passt nicht');return}m.uniforms.fogHgt={value:FOGH};m.uniforms.fogHCol={value:FOGHC};
+    m.vertexShader='varying vec3 vHfW;\n'+v0.replace(va,'vHfW=(modelMatrix*vec4(position,1.)).xyz;'+va);
+    m.fragmentShader=HFOG_GLSL+'varying vec3 vHfW;\n'+f0.replace(fa,'c=mix(fogHCol,c,exp(-hFogOD(vHfW-cameraPosition)));'+fa)})}
 function burst(x,y,z,col,n=26){for(let k=0;k<n;k++){const p=spI++%SPN,a=Math.random()*6.283,u=Math.random();spP.set([x+(Math.random()-.5)*.6,y,z+(Math.random()-.5)*.6],p*3);spV.set([Math.cos(a)*(.6+u),1.2+Math.random()*1.8,Math.sin(a)*(.6+u)],p*3);spC.set(mul(col,1.5),p*3);spL[p]=1}}
 function updSparks(dt){for(let p=0;p<SPN;p++){if(spL[p]<=0)continue;spL[p]-=dt*1.4;spV[p*3+1]-=dt*4.5;spP[p*3]+=spV[p*3]*dt;spP[p*3+1]+=spV[p*3+1]*dt;spP[p*3+2]+=spV[p*3+2]*dt;if(spL[p]<0)spL[p]=0}spG.attributes.position.needsUpdate=true;spG.attributes.aLife.needsUpdate=true;spG.attributes.aCol.needsUpdate=true}
+/*AAA-FEEL Bau-Juice: Stagger, Aufprall-Ring, Neon-Aufblitzen, Ent-Pop-Geister, Abriss-Staub und Trümmer.
+  Nur Spieleraktionen (apply, Ziehen, Undo/Redo) rufen feelArm() vor dem Neubau auf; Laden/Generieren bleibt ruhig.
+  Kosten: ein Draw-Call je laufendem Effekt (Ringe / Geister+Trümmer / Staub), sonst count=0 und kein Draw-Call. */
+const FEEL_RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FEELU={value:new THREE.Vector4(1e9,FEEL_RM?.01:.045,FEEL_RM?.6:1,0)},FEELC={value:new THREE.Color(.1,1.8,2.2)};   // x: Blitz für BIRTH ≥ x, y: Verzögerung je Etage (s), z: Blitzstärke
+function feelPatch(sh){   // hängt Etagen-Stagger und Aufblitzen in den Pop-Shader (popify)
+  sh.uniforms.uFeel=FEELU;sh.uniforms.uFeelC=FEELC;
+  const v0=sh.vertexShader;
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform vec4 uFeel;varying float vFl;').replace('vNw=normal;vScl=vec2(1.0);','vFl=0.0;vNw=normal;vScl=vec2(1.0);')
+    .replace('float pt=(uTime-aPop.w)/0.55;',`float fdl=min(max(mvPosition.y-max(aPop.y,${D.toFixed(3)}),0.0)/${H.toFixed(3)}*uFeel.y,0.5);   // Etagen von unten nach oben
+float pt=(uTime-aPop.w-fdl)/0.55;
+{float fa=uTime-aPop.w-fdl;vFl=(aPop.w>=uFeel.x&&fa>=0.0)?exp(-fa*20.0)*uFeel.z:0.0;}`);
+  if(sh.vertexShader===v0||!sh.vertexShader.includes('float fdl='))console.warn('AAA-FEEL: Pop-Shader nicht gefunden');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vFl;uniform vec3 uFeelC;').replace('#include <opaque_fragment>','outgoingLight+=vFl*(uFeelC*0.12+outgoingLight*0.5);\n#include <opaque_fragment>')}
+// Aufprall-Ringe (flach, additiv)
+const FR_N=12,frAttr=new THREE.InstancedBufferAttribute(new Float32Array(FR_N*4),4);
+const frGeo=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2);frGeo.setAttribute('aR',frAttr);
+const frMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uTime:UT,uOp:{value:FEEL_RM?.45:.9}},
+  vertexShader:`attribute vec4 aR;uniform float uTime;varying vec2 vU;varying float vT;varying vec3 vC;void main(){vU=uv*2.0-1.0;vT=(uTime-aR.x)/0.5;vC=aR.yzw;vec4 p=instanceMatrix*vec4(position,1.0);if(vT<0.0||vT>1.0)p=vec4(0.0,-99.0,0.0,1.0);gl_Position=projectionMatrix*modelViewMatrix*p;}`,
+  fragmentShader:`uniform float uOp;varying vec2 vU;varying float vT;varying vec3 vC;void main(){float r=length(vU);if(r>1.0)discard;float t=clamp(vT,0.0,1.0),k=(1.0-t)*(1.0-t);float R=0.2+0.8*(1.0-pow(1.0-t,3.0)),w=0.04+0.09*t;
+float a=exp(-pow((r-R)/w,2.0))*k+0.25*(1.0-smoothstep(0.0,R,r))*k*(1.0-t);gl_FragColor=vec4(vC,a*uOp);}`});
+const feelRing=new THREE.InstancedMesh(frGeo,frMat,FR_N);feelRing.count=0;feelRing.frustumCulled=false;feelRing.renderOrder=3;scene.add(feelRing);
+// Ent-Pop-Geister und Trümmer: ein InstancedMesh, aG0 = (Drehpunkt xyz bzw. -, Startzeit), aG1 = (Geschwindigkeit xyz, Art 0 Wand/1 Licht/2 Trümmer)
+const FG_N=640,fgA0=new THREE.InstancedBufferAttribute(new Float32Array(FG_N*4),4),fgA1=new THREE.InstancedBufferAttribute(new Float32Array(FG_N*4),4);
+const fgGeo=GEO.box.clone();fgGeo.setAttribute('aG0',fgA0);fgGeo.setAttribute('aG1',fgA1);
+const FGD={value:new THREE.Vector3(FEEL_RM?.22:.35,.9,D)};   // Dauer Geist, Dauer Trümmer, Bodenhöhe
+const fgMat=new THREE.MeshStandardMaterial({roughness:.8,metalness:.1,envMapIntensity:.4});
+fgMat.onBeforeCompile=sh=>{sh.uniforms.uTime=UT;sh.uniforms.uGD=FGD;
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aG0;attribute vec4 aG1;uniform float uTime;uniform vec3 uGD;varying float vGE;').replace('#include <project_vertex>',`vec4 mvPosition=vec4(transformed,1.0);float gt=uTime-aG0.w;vGE=0.0;
+#ifdef USE_INSTANCING
+if(aG1.w<1.5){float t=gt/uGD.x;mvPosition=instanceMatrix*mvPosition;vec3 rel=mvPosition.xyz-aG0.xyz;   // umgekehrte Feder: kurz anheben, dann zusammensacken
+float tc=clamp(t,0.0,1.0),fy=tc<0.2?1.0+0.05*sin(tc*15.708):pow(1.0-(tc-0.2)/0.8,1.7),fx=(1.0+0.14*sin(tc*3.1416))*(1.0-0.3*tc);
+rel.y*=fy;rel.xz*=fx;mvPosition.xyz=aG0.xyz+rel;vGE=aG1.w>0.5?0.9*(1.0-tc):0.08+0.5*exp(-tc*8.0);
+if(t<0.0||t>1.0)mvPosition=vec4(0.0,-99.0,0.0,1.0);}
+else{float t=gt,g=9.0;vec3 v=aG1.xyz,c=instanceMatrix[3].xyz;float s1=sin(t*9.0+c.x*5.0),c1=cos(t*9.0+c.x*5.0),s2=sin(t*7.0+c.z*3.0),c2=cos(t*7.0+c.z*3.0);
+vec3 p=transformed;p.xy=mat2(c1,-s1,s1,c1)*p.xy;p.yz=mat2(c2,-s2,s2,c2)*p.yz;vec3 lp=mat3(instanceMatrix)*p*(1.0-smoothstep(0.6,1.0,t/uGD.y));
+float th=(v.y+sqrt(v.y*v.y+2.0*g*max(c.y-uGD.z,0.0)))/g,tt=max(t-th,0.0),t1=min(t,th);   // ballistisch, ein gedämpfter Aufsprung am Boden
+float y=t<th?c.y+v.y*t-0.5*g*t*t:uGD.z+max(0.0,(g*th-v.y)*0.35*tt-0.5*g*tt*tt);
+mvPosition.xyz=vec3(c.x+v.x*(t1+tt*0.35),y,c.z+v.z*(t1+tt*0.35))+lp;vGE=0.12+0.6*exp(-t*5.0);
+if(t<0.0||t>uGD.y)mvPosition=vec4(0.0,-99.0,0.0,1.0);}
+#endif
+mvPosition=modelViewMatrix*mvPosition;gl_Position=projectionMatrix*mvPosition;`);
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vGE;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vGE;')};
+fgMat.customProgramCacheKey=()=>'feelGhost';
+const feelGhost=new THREE.InstancedMesh(fgGeo,fgMat,FG_N);feelGhost.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(FG_N*3),3);feelGhost.count=0;feelGhost.frustumCulled=false;scene.add(feelGhost);
+// Abriss-Staub: Punktwolke nach Art des Dampf-Shaders, größer, kürzer, gefärbt
+const FD_N=96,fdP=new Float32Array(FD_N*3),fdD=new Float32Array(FD_N*4);for(let k=0;k<FD_N;k++)fdD[k*4]=-99;
+const fdGeo=new THREE.BufferGeometry();fdGeo.setAttribute('position',new THREE.BufferAttribute(fdP,3));fdGeo.setAttribute('aD',new THREE.BufferAttribute(fdD,4));fdGeo.setDrawRange(0,0);
+const fdMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:UT,uScale:US,uDur:{value:.7},uOp:{value:FEEL_RM?.2:.4},uCol:{value:new THREE.Color(.55,.5,.58)}},
+  vertexShader:`attribute vec4 aD;uniform float uTime,uScale,uDur;varying float vA;void main(){float t=(uTime-aD.x)/uDur,tc=clamp(t,0.0,1.0),e=1.0-(1.0-tc)*(1.0-tc);vec3 p=position;
+p.x+=cos(aD.w)*e*0.6;p.z+=sin(aD.w)*e*0.6;p.y+=e*(0.25+0.2*aD.y)-tc*tc*0.1;vA=(t<0.0||t>1.0)?0.0:smoothstep(0.0,0.08,t)*(1.0-t);
+vec4 mv=modelViewMatrix*vec4(p,1.0);gl_PointSize=vA>0.0?aD.z*(0.7+1.3*e)*uScale/-mv.z:0.0;gl_Position=projectionMatrix*mv;}`,
+  fragmentShader:`uniform vec3 uCol;uniform float uOp;varying float vA;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(uCol,smoothstep(.5,.05,d)*vA*uOp);}`});
+const feelDust=new THREE.Points(fdGeo,fdMat);feelDust.frustumCulled=false;feelDust.renderOrder=2;scene.add(feelDust);
+const FEEL={arm:null,ringEnd:-1,ghostEnd:-1,dustEnd:-1,flashEnd:-1,ri:0,di:0,last:null,on:true};
+let FEEL_KIND=null;
+function feelKind(b){if(!FEEL_KIND){FEEL_KIND=new Map();for(const k in B){let m=-1,pl=false;
+    if(/^(body|q|f)\d+$/.test(k)||k==='dark'||k==='conc'||k==='glass'||k==='cyl')m=0;else if(k==='glow')m=1;else if(/^win\d$/.test(k)||k==='shop'){m=1;pl=true}
+    if(m>=0)FEEL_KIND.set(B[k],{m,pl,pri:/^(body|q|f)\d/.test(k)?0:1})}}
+  return FEEL_KIND.get(b)||null}
+// Stagger: Felder einer Aktion poppen als Welle vom Startfeld aus
+function feelStagger(cells,now,org){if(!FEEL.on||!cells||cells.length<2)return;const o=org!=null?org:cells[0],oi=o%N,oj=(o/N)|0,dl=FEEL_RM?.008:.025;
+  for(const n of cells)BIRTH[n]=now+Math.min(Math.hypot(n%N-oi,((n/N)|0)-oj)*dl,.3)}
+// vor dem Neubau: alte Etagen-Masken merken; der Bucket.reset-Haken kopiert die alten Instanzen der Felder, die Etagen verlieren
+function feelArm(src){if(!FEEL.on)return;FEEL.arm={pm:Int32Array.from(src||G,c=>c?c.m:0),t:T,lost:null,grab:new Map()}}
+function feelGrab(b){const a=FEEL.arm;if(a.grab.has(b))return;const kd=feelKind(b);a.grab.set(b,null);if(!kd)return;
+  if(!a.lost){a.lost=new Uint8Array(N*N);a.nl=0;for(let n=0;n<N*N;n++)if(a.pm[n]&~(G[n]?G[n].m:0)){a.lost[n]=1;a.nl++}}
+  if(!a.nl)return;const out=[];
+  for(let k=0;k<b.n;k++){const i=Math.round(b.P[k*4]+N/2-.5),j=Math.round(b.P[k*4+2]+N/2-.5);if(!inb(i,j)||!a.lost[ix(i,j)])continue;
+    out.push({ci:ix(i,j),M:b.M.slice(k*16,k*16+16),c:[b.C[k*3],b.C[k*3+1],b.C[k*3+2]]})}
+  if(out.length)a.grab.set(b,{kd,out})}
+{const _feelReset=Bucket.prototype.reset;Bucket.prototype.reset=function(){if(FEEL.arm&&this.n)feelGrab(this);_feelReset.call(this)}}
+const feelKey=M=>[M[0],M[2],M[8],M[10],M[12],M[14]].map(v=>Math.round(v*500)).join(',');
+// nach dem Neubau (nächstes Bild): Geister = alte Teile, die nicht mehr da sind (senkrecht um das Weiterbestehende gekürzt)
+function feelResolve(){const a=FEEL.arm;FEEL.arm=null;const now=T,q=typeof Q==='number'?Q:1;
+  const gained=[];for(let n=0;n<N*N;n++){const g=(G[n]?G[n].m:0)&~a.pm[n];if(g)gained.push([n,31-Math.clz32(g&-g)])}
+  if(gained.length){FEELU.value.x=a.t-1e-4;FEEL.flashEnd=now+1.3;feelRings(gained)}else FEELU.value.x=1e9;
+  if(!a.lost||!a.nl)return;
+  const gh=[],cellMin=new Map(),cap=q===0?220:q===1?420:FG_N-12;
+  const ents=[...a.grab.entries()].filter(e=>e[1]).sort((x,y)=>x[1].kd.pri-y[1].kd.pri);
+  for(const[b,{kd,out}]of ents){const cov=new Map();
+    for(let k=0;k<b.n;k++){const i=Math.round(b.P[k*4]+N/2-.5),j=Math.round(b.P[k*4+2]+N/2-.5);if(!inb(i,j)||!a.lost[ix(i,j)])continue;
+      const M=b.M.subarray(k*16,k*16+16),key=feelKey(M);if(!cov.has(key))cov.set(key,[]);cov.get(key).push([M[13]-M[5]/2,M[13]+M[5]/2])}
+    for(const o of out){const M=o.M,y0=M[13]-M[5]/2,y1=M[13]+M[5]/2;let segs=[[y0,y1]];
+      const cv=M[1]===0?cov.get(feelKey(M)):null;   // schräge Teile (addR) nur ganz oder gar nicht
+      if(M[1]!==0){const all=cov.get(feelKey(M));if(all&&all.some(s=>Math.abs(s[0]-y0)<2e-3&&Math.abs(s[1]-y1)<2e-3))segs=[]}
+      else if(cv)for(const[c0,c1]of cv){const nx=[];for(const[s0,s1]of segs){if(c1<=s0+1e-3||c0>=s1-1e-3){nx.push([s0,s1]);continue}if(c0>s0+1e-3)nx.push([s0,c0]);if(c1<s1-1e-3)nx.push([c1,s1])}segs=nx}
+      for(const[s0,s1]of segs){if(s1-s0<.01||gh.length>=cap)continue;const m=M.slice();m[13]=(s0+s1)/2;if(M[1]===0)m[5]=s1-s0;
+        if(kd.pl){const l=Math.hypot(m[8],m[10])||1;m[8]*=.015/l;m[10]*=.015/l}
+        gh.push({ci:o.ci,m,c:o.c,mode:kd.m});cellMin.set(o.ci,Math.min(cellMin.get(o.ci)??1e9,s0))}}}
+  const base=feelGhost.count&&now<FEEL.ghostEnd?feelGhost.count:0;let n=base;if(base+gh.length>FG_N-12)n=0;   // laufende Geister weiterführen, sonst neu anfangen
+  const lit=[];
+  for(const g of gh){if(n>=FG_N-12)break;feelGhost.instanceMatrix.array.set(g.m,n*16);const col=g.mode?g.c.map(v=>Math.min(v,2.5)*.7):g.c.map(v=>v*.62);feelGhost.instanceColor.array.set(col,n*3);
+    fgA0.array.set([wx(g.ci%N),cellMin.get(g.ci),wz((g.ci/N)|0),now],n*4);fgA1.array.set([0,0,0,g.mode],n*4);if(!g.mode)lit.push(g);n++}
+  // Trümmer: 6–12 Kisten mit ballistischer Bahn
+  const lostCells=[];for(let c=0;c<N*N;c++)if(a.lost[c])lostCells.push(c);
+  const nd=FEEL_RM?0:q===0?6:q===1?10:12;
+  for(let k=0;k<nd&&n<FG_N;k++){const ci=lostCells[(Math.random()*lostCells.length)|0],lb=a.pm[ci]&~G[ci].m,lv=31-Math.clz32(lb&-lb),top=topOf(a.pm[ci]);
+    const y=D+(lv+Math.random()*Math.max(1,top-lv))*H,an=Math.random()*6.283,sp=.8+Math.random()*1.6,s=.05+Math.random()*.07,src=lit.length?lit[(Math.random()*lit.length)|0].c:[.6,.6,.65];
+    setM(feelGhost.instanceMatrix.array,n*16,wx(ci%N)+(Math.random()-.5)*.8,y,wz((ci/N)|0)+(Math.random()-.5)*.8,s,s*(.6+Math.random()*.8),s,0);
+    feelGhost.instanceColor.array.set(src.map(v=>v*.55),n*3);fgA0.array.set([0,0,0,now],n*4);fgA1.array.set([Math.cos(an)*sp,1.2+Math.random()*2,Math.sin(an)*sp,2],n*4);n++}
+  if(n>base){feelGhost.count=n;feelGhost.instanceMatrix.needsUpdate=true;feelGhost.instanceColor.needsUpdate=true;fgA0.needsUpdate=true;fgA1.needsUpdate=true;
+    FEEL.ghostEnd=now+Math.max(FGD.value.x,nd?FGD.value.y:0)+.02}
+  // Staub: je Feld ein paar große, kurze Wolkenpunkte in der Farbe des Dunsts
+  fdMat.uniforms.uCol.value.copy(steamMat.uniforms.uCol.value).lerp(new THREE.Color(.62,.58,.62),.5);
+  const per=q===0?6:q===1?9:12;let dn=0;
+  for(const ci of lostCells.slice(0,8)){const lb=a.pm[ci]&~G[ci].m,lv=31-Math.clz32(lb&-lb),top=topOf(a.pm[ci]);
+    for(let k=0;k<per;k++){const p=FEEL.di++%FD_N;fdP.set([wx(ci%N)+(Math.random()-.5)*.7,D+(lv+Math.random()*Math.max(1,top-lv)*.6)*H,wz((ci/N)|0)+(Math.random()-.5)*.7],p*3);
+      fdD.set([now+Math.random()*.08,Math.random(),.25+Math.random()*.3,Math.random()*6.283],p*4);dn++}}
+  if(dn){fdGeo.attributes.position.needsUpdate=true;fdGeo.attributes.aD.needsUpdate=true;fdGeo.setDrawRange(0,FD_N);FEEL.dustEnd=now+.7+.1}
+  FEEL.last={t:now,ghosts:gh.length,debris:nd,dust:dn,cells:lostCells.length}}
+function feelRings(gained){const now=T,c=TCOL[state.tool]||TCOL.build;FEELC.value.setRGB(c[0],c[1],c[2]);
+  const put=(x,y,z,s,t0)=>{const k=FEEL.ri++%FR_N;setM(feelRing.instanceMatrix.array,k*16,x,y,z,s,1,s,0);frAttr.array.set([t0,c[0]*.6,c[1]*.6,c[2]*.6],k*4);feelRing.count=Math.max(feelRing.count,k+1);FEEL.ringEnd=Math.max(FEEL.ringEnd,t0+.52)};
+  if(gained.length<=4)for(const[n,lv]of gained)put(wx(n%N),D+lv*H+.015,wz((n/N)|0),2.3,Math.max(now,BIRTH[n]));
+  else{let i0=N,i1=0,j0=N,j1=0,lv=MAXH;for(const[n,l]of gained){const i=n%N,j=(n/N)|0;i0=Math.min(i0,i);i1=Math.max(i1,i);j0=Math.min(j0,j);j1=Math.max(j1,j);lv=Math.min(lv,l)}
+    put((wx(i0)+wx(i1))/2,D+lv*H+.015,(wz(j0)+wz(j1))/2,(Math.max(i1-i0,j1-j0)+1)*1.5,now)}
+  feelRing.instanceMatrix.needsUpdate=true;frAttr.needsUpdate=true}
+function feelTick(){if(FEEL.arm)feelResolve();const now=T;
+  if(feelRing.count&&now>FEEL.ringEnd)feelRing.count=0;
+  if(feelGhost.count&&now>FEEL.ghostEnd)feelGhost.count=0;
+  if(fdGeo.drawRange.count&&now>FEEL.dustEnd)fdGeo.setDrawRange(0,0);
+  if(FEEL.flashEnd>0&&now>FEEL.flashEnd){FEELU.value.x=1e9;FEEL.flashEnd=-1}}
+/*AAA-FEEL Ende*/
 // ============================================================ Bau-Logik: aus dem Raster werden Bauteile
 const AUX={holos:[],steam:[],flies:[],cables:[],lights:[]};
 const STATS={floors:0,tallest:0};
@@ -1688,6 +2067,7 @@ function pointsFrom(list,per,jit,mat){const P=[],A=[];for(const s of list)for(le
 const searchMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,uniforms:{uCol:{value:new THREE.Color(.5,.8,1.2)}},
   vertexShader:`varying float vY;void main(){vY=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform vec3 uCol;varying float vY;void main(){gl_FragColor=vec4(uCol,pow(clamp(1.-vY,0.,1.),1.8)*.07);}`});
 const searchGeo=new THREE.CylinderGeometry(1.5,.04,14,24,1,true).translate(0,7,0);
+/*AAA-FOG*/ hfogMat(searchMat,['gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}','vec4 mv=modelViewMatrix*vec4(position,1.);vHfT=exp(-hFogOD(mv.xyz*mat3(viewMatrix)));gl_Position=projectionMatrix*mv;}'],['*.07);','*.07*vHfT);']);   // Lichtkegel sind selbst „Volumenlicht“: nur Höhenanteil
 const searchers=[0,1].map(()=>{const g=new THREE.Group(),m=new THREE.Mesh(searchGeo,searchMat);m.rotation.x=.45;g.add(m);g.visible=false;scene.add(g);return g});
 function rebuildAux(){
   if(cableMesh){aux.remove(cableMesh);cableMesh.geometry.dispose();cableMesh=null}
@@ -2108,6 +2488,22 @@ function applyAP(){glassHorizon.value.copy(AP.hor);glassSky.value.copy(AP.mid);s
   skyMat.uniforms.uAur.value=wth.aurora.v*(1-AP.day)*(1-.8*wth.fog.v);skyMat.uniforms.uFlash.value=flash;
   const r=wth.rain.v;rain.visible=r>.01;rainMat.uniforms.uOp.value=.16*r*(1+.6*wth.storm.v);water.material.uniforms.uRain.value=r;
   WETU.value=Math.min(1,wth.rain.v+wth.storm.v*.5)*(1-wth.snow.v);snow.visible=wth.snow.v>.01;snowMat.uniforms.uOp.value=.85*wth.snow.v;snowMat.uniforms.uCol.value.copy(AP.hs).lerp(C('#ffffff'),.75);SNOWU.value=snowCover}
+/*AAA-FOG*/ // Höhennebel-Parameter je Tageszeit und Wetter (läuft nach jedem applyAP): Bodennebel kräftig nachts, bei Nebel, Smog
+// und Regen, schwach mittags. Farbe = Nebelfarbe, nachts von unten mit der Neon-Mischfarbe (AP.ba/AP.bb) der Stadt angeleuchtet.
+// LOOK: K = Abstimmung (Dichte Grund/Nacht/Regen, Skalenhöhe Grund/Regen, Neon-Tönung Anteil/Helligkeit, nachts Sättigung×cs und Helligkeit×cl:
+// satter, dunkler Bodennebel statt Grauschleier; vorher .006/.04/.02, 1,3/.5, .35/.1, ohne cs/cl)
+const HFOG={col:new THREE.Color(),neon:new THREE.Color(),K:{a0:.003,an:.02,ar:.012,h0:1,hr:.3,nm:.35,nk:.06,cs:2.2,cl:.7},hsl:{h:0,s:0,l:0}};
+function applyHFog(){const nf=1-AP.day,r=wth.rain.v,s=wth.storm.v,n=wth.snow.v,f=wth.fog.v,m=wth.smog.v,K=HFOG.K;
+  const A=K.a0+K.an*nf+K.ar*r+.02*s+.03*n+.08*m+.2*f;
+  const Hs=K.h0+K.hr*r+.8*n+1.3*m+1.1*f;   // Skalenhöhe in Feldern (1 = 5 m)
+  // bei Nebel/Smog wandert ein Teil der Distanzdichte in den Bodennebel: unten dichter, Turmspitzen ragen heraus
+  const fd=Math.max(.008,AP.fd-.03*f-.012*m);scene.fog.density=fd;water.material.uniforms.uFogD.value=fd;
+  FOGH[0]=A;FOGH[1]=1/Hs;FOGH[2]=0;FOGH[3]=fd;
+  HFOG.neon.copy(AP.ba).lerp(AP.bb,.5).multiplyScalar(K.nk);
+  HFOG.col.copy(AP.fog).lerp(HFOG.neon,K.nm*nf*(1-.75*Math.max(f,m)));
+  {const q=HFOG.col.getHSL(HFOG.hsl);HFOG.col.setHSL(q.h,Math.min(1,q.s*(1+(K.cs-1)*nf)),q.l*(1+(K.cl-1)*nf))}
+  FOGHC[0]=HFOG.col.r;FOGHC[1]=HFOG.col.g;FOGHC[2]=HFOG.col.b}
+{const ap0=applyAP;applyAP=function(){ap0();applyHFog()}}
 function updWeather(dt){let moving=false;for(const[k]of WX){const w=wth[k],to=w.on?1:0;if(w.v!==to){w.v+=Math.sign(to-w.v)*Math.min(Math.abs(to-w.v),dt/2.2);moving=true}}
   const sc=wth.snow.on?1:0;if(snowCover!==sc){snowCover+=Math.sign(sc-snowCover)*Math.min(Math.abs(sc-snowCover),dt/(sc?28:18));moving=true}
   // Gewitter: Blitze in unregelmäßigen Abständen, oft doppelt, Donner kommt verzögert
@@ -2132,14 +2528,75 @@ controls.target.set(0,2.6,0);
 const camAt=(r,phi,th)=>camera.position.set(controls.target.x+r*Math.sin(phi)*Math.sin(th),controls.target.y+r*Math.cos(phi),controls.target.z+r*Math.sin(phi)*Math.cos(th));
 camAt(23.5,1.07,.78);
 controls.addEventListener('change',()=>{const t=controls.target;t.x=Math.max(-12,Math.min(12,t.x));t.z=Math.max(-12,Math.min(12,t.z));t.y=Math.max(0,Math.min(9,t.y))});
-function onResize(){const w=innerWidth,h=innerHeight,pr=Q?Math.min(devicePixelRatio,1.75):Math.min(devicePixelRatio,1);renderer.setPixelRatio(pr);renderer.setSize(w,h,false);composer.setPixelRatio(pr);composer.setSize(w,h);
-  camera.aspect=w/h;camera.updateProjectionMatrix();water.getRenderTarget().setSize(Math.round(w*pr*.5),Math.round(h*pr*.5));fx.uniforms.uRes.value.set(w*pr,h*pr);tiltH.uniforms.uStep.value.set(3.2/w,0);tiltV.uniforms.uStep.value.set(0,3.2/h);US.value=h*pr/(2*Math.tan(camera.fov*Math.PI/360))}
+/*AAA-P0*/ // ===== Qualitätsstufen-Infrastruktur: Q=0 „Schonend“, Q=1 „Hoch“, Q=2 „Ultra“ (alles, was bei Q≥1 an ist, bleibt bei Q2 an)
+// Pakete hängen Ultra-only-Pfade so an:  onQuality((q,prev)=>{meinPass.enabled=q>=2})
+//   fn(q,prev) läuft bei JEDEM setQuality – auch beim ersten Aufruf beim Start (dann q===prev). Wer erst nach dem Start
+//   registriert, ruft fn(Q,Q) einmal selbst auf. Hooks sollen nur Schalter umlegen (visible/enabled/Uniforms), keine
+//   Materialien neu kompilieren; wer doch needsUpdate setzt, gibt true zurück → danach wird vorkompiliert (precompile).
+// Shader, die von der Stufe abhängen: Uniform UQ ({value:Q}, 0/1/2) in popify/onBeforeCompile einhängen statt Defines,
+//   dann ist Umschalten ohne Neukompilieren möglich. Muss es ein Define sein: Stufe in den customProgramCacheKey.
+const QN=['Schonend','Hoch','Ultra'];   // Label-Schlüssel (tr) je Stufe
+const UQ={value:Q};const QHOOKS=[];
+function onQuality(fn){QHOOKS.push(fn);return fn}
+try{if(localStorage.getItem(LSQ)!==null)qManual=true}catch(e){}   // gespeicherte Stufe hat der Nutzer selbst gewählt
+// Bildzeit-Regelung (Frame Budget): gleitender Mittelwert der Bildzeit; unter ~40 FPS erst Pixeldichte in 0,25-Schritten
+// bis 0,75 senken, dann (nur ohne qManual) eine Stufe tiefer; bei viel Luft (>~54 FPS) langsam wieder hoch.
+// Hysterese: runter nach 2 s zu langsam, hoch erst nach FB.up s (verdoppelt sich, wenn ein Hochschalten gleich wieder
+// zurückgenommen werden musste). Fotomodus regelt nicht herunter. Aus für Tests: NEON.autoRes=false.
+const FB={on:true,ema:16.7,prev:0,t:0,warm:2.5,cool:0,slow:0,fast:0,dyn:9,up:6,lastUp:-99,hold:0,tok:0};
+function prMax(){return Math.min(devicePixelRatio,Q>=2?2:Q?1.75:1)}
+function qPR(){const m=prMax();return Math.max(Math.min(.75,m),Math.min(m,FB.dyn))}
+function frameBudget(now){const ms=now-FB.prev;FB.prev=now;
+  if(!FB.on||FB.hold||document.hidden||!(ms>0&&ms<1000))return;   // Pausen (Hintergrund-Tab, Vorkompilieren) zählen nicht
+  const c=Math.min(ms,100),s=c/1000;FB.t+=s;FB.ema+=(c-FB.ema)*.06;if(FB.t<FB.warm)return;   // einzelne Hänger (Neubau, GC) zählen gekappt
+  if(FB.ema>25){FB.slow+=s;FB.fast=0}else if(FB.ema<18.5){FB.fast+=s;FB.slow=0}else{FB.slow=Math.max(0,FB.slow-s);FB.fast=0}
+  if(FB.t<FB.cool)return;
+  const cur=qPR();
+  if(FB.slow>2&&!document.body.classList.contains('photo')){
+    if(FB.t-FB.lastUp<10)FB.up=Math.min(120,FB.up*2);   // Pendelschutz
+    if(cur>.76){FB.dyn=Math.max(.75,Math.ceil(cur*4-.01)/4-.25);onResize()}
+    else if(Q>0&&!qManual){FB.dyn=1;setQuality(Q-1,false);toast('Effekte reduziert, damit alles flüssig läuft')}
+    else{FB.slow=0;return}
+    FB.slow=FB.fast=0;FB.cool=FB.t+2.5}
+  else if(FB.fast>FB.up&&cur<prMax()-.01){const n=Math.floor(cur*4+.01)/4+.25;FB.dyn=n>=prMax()-.01?9:n;onResize();FB.slow=FB.fast=0;FB.lastUp=FB.t;FB.cool=FB.t+2.5}}
+// Shader-Vorkompilieren (PSO Precaching): renderer.compileAsync baut alle sichtbaren Programme (mit
+// KHR_parallel_shader_compile parallel), bevor sie gebraucht werden. hold=true: solange nicht neu zeichnen (das letzte Bild
+// bleibt stehen, höchstens 1,5 s), statt beim ersten Zeichnen synchron zu kompilieren.
+function precompile(hold){if(!renderer.compileAsync)return Promise.resolve();const tok=++FB.tok;if(hold)FB.hold=tok;
+  let p;try{p=renderer.compileAsync(scene,camera).catch(e=>console.warn(e))}catch(e){console.warn(e);p=Promise.resolve()}
+  return Promise.race([p,new Promise(r=>setTimeout(r,hold?1500:4000))]).then(()=>{if(FB.hold===tok)FB.hold=0})}
+function qAfter(q,q0,manual,re){UQ.value=q;if(manual)FB.dyn=9;FB.slow=FB.fast=0;FB.cool=FB.t+2.5;
+  for(const fn of QHOOKS){try{if(fn(q,q0))re=true}catch(e){console.error(e)}}
+  if(re&&q!==q0)precompile(true)}
+/*AAA-P0 Ende*/
+/*AAA-MAT*/ onQuality(q=>{MATU.pr.value=q>=1?1:0;MATU.stk.value=WETU.value*(q>=1?.35:1)});   // sofort umschalten, matUpd hält es danach je Bild nach
+function onResize(){const w=innerWidth,h=innerHeight,pr=qPR();renderer.setPixelRatio(pr);renderer.setSize(w,h,false);composer.setPixelRatio(pr);composer.setSize(w,h);
+  camera.aspect=w/h;camera.updateProjectionMatrix();water.getRenderTarget().setSize(Math.round(w*pr*matRS()),Math.round(h*pr*matRS()));fx.uniforms.uRes.value.set(w*pr,h*pr);tiltH.uniforms.uStep.value.set(3.2/w,0);tiltV.uniforms.uStep.value.set(0,3.2/h);US.value=h*pr/(2*Math.tan(camera.fov*Math.PI/360))}
 addEventListener('resize',onResize);
-function setQuality(q,manual){Q=q;if(manual){qManual=true;try{localStorage.setItem(LSQ,String(q))}catch(e){}}
+function setQuality(q,manual){q=Math.max(0,Math.min(2,q|0));const q0=Q,re=!!q!==!!q0;Q=q;if(manual){qManual=true;try{localStorage.setItem(LSQ,String(q))}catch(e){}}
   water.visible=!!q;waterLow.visible=!q;gtao.enabled=aoMix.enabled=!!q;CSU.value=q?.5:1;renderer.shadowMap.enabled=!!q;moon.castShadow=!!q;
-  for(const t of[composer.renderTarget1,composer.renderTarget2]){t.samples=q?4:0;t.dispose()}
-  scene.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true)});
-  for(const k in B)B[k].mat.needsUpdate=true;$('#qLbl').textContent=tr(q?'Hoch':'Schonend');onResize()}
+  for(const t of[composer.renderTarget1,composer.renderTarget2])if(t.samples!==(q?4:0)){t.samples=q?4:0;t.dispose()}
+  if(re)scene.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true)});
+  if(re)for(const k in B)B[k].mat.needsUpdate=true;$('#qLbl').textContent=tr(QN[q]);onResize();qAfter(q,q0,manual,re)}
+/*AAA-AA Kantenglättung im LDR, direkt nach dem OutputPass (Tone Mapping + sRGB) und vor Tilt-Shift/fx:
+  Q0 FXAA (1 Pass), Q1 SMAA (3 Pässe) plus 4×MSAA nur für das Szenenbild, Q2 SMAA plus 8×MSAA (vom Gerät begrenzt). Das MSAA-Resolve
+  vor dem Tone Mapping mittelt HDR-Werte und lässt helle Neonkanten treppig; erst die Glättung nach dem Tone Mapping greift dort.
+  SMAA allein glättet aber keine Geometrie unter einem Pixel (Fensterraster, Kleinteile) – gemessen flimmerte Q1 mit SMAA ohne
+  Szenen-MSAA deutlich stärker als vorher, mit Szenen-MSAA etwa wie vorher bei glatteren Kanten. Deshalb: MSAA nur noch im
+  RenderPass (eigenes Ziel, danach eine Kopie in den Lesepuffer), die Ping-Pong-Ziele des Composers laufen in allen Stufen ohne MSAA
+  (vorher in Q1 4× für jeden Vollbild-Pass mit Resolve: Bandbreite ohne Nutzen).*/
+const AA={composer,ms:false,msQ:1,fxaaQ0:false,smaa:new SMAAPass(1,1),fxaa:new ShaderPass(FXAAShader),rt:new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:4}),
+  copy:new ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`uniform sampler2D tDiffuse;varying vec2 vUv;void main(){gl_FragColor=texture2D(tDiffuse,vUv);}`}),AAW};
+AA.fxaa.setSize=(w,h)=>AA.fxaa.uniforms.resolution.value.set(1/Math.max(1,w),1/Math.max(1,h));
+{const i=composer.passes.findIndex(p=>p instanceof OutputPass)+1;composer.insertPass(AA.smaa,i);composer.insertPass(AA.fxaa,i+1);
+  const rp=composer.passes[0],rr=rp.render.bind(rp);rp.setSize=(w,h)=>AA.rt.setSize(w,h);
+  rp.render=(r,w,rb,dt,mk)=>{if(!AA.ms||rp.renderToScreen)return rr(r,w,rb,dt,mk);rr(r,w,AA.rt,dt,mk);AA.copy.render(r,rb,AA.rt)}}
+function aaQuality(q){AA.smaa.enabled=q>=1;AA.fxaa.enabled=AA.fxaaQ0&&q===0;AA.ms=q>=AA.msQ;AAW.value=1;const ns=q>=2?8:4;if(AA.rt.samples!==ns){AA.rt.samples=ns;AA.rt.dispose()}
+  for(const t of[composer.renderTarget1,composer.renderTarget2])if(t.samples!==0){t.samples=0;t.dispose()}
+  if(!AA.ms&&AA.rt.width>1){const w=AA.rt.width,h=AA.rt.height;AA.rt.dispose();AA.rt.setSize(w,h)}}
+onQuality(aaQuality);
+/*AAA-AA Ende*/
 // ============================================================ Ton (Tone.js): Synth-Pad, Bass, Pluck pro Etage, Regenrauschen
 const AU={on:false,ready:false};
 async function audioInit(){if(AU.ready)return true;if(!window.Tone)return false;try{await Tone.start();
@@ -2261,7 +2718,7 @@ function rectPlan(g){const r={i0:Math.min(g.i0,g.i1),i1:Math.max(g.i0,g.i1),j0:M
   else if(t==='paint'){y1=D+mh*H;const nc=state.color>=0?state.color:pickC(),ns=state.style>=0?state.style:null;run=()=>cells.forEach(([i,j,ci])=>{const c=G[ci];if(c.m){c.c=nc;if(ns!==null)c.s=ns}})}
   else if(t==='corner'){y1=D+mh*H;run=()=>cells.forEach(([i,j,ci])=>{const c=G[ci];if(c.m)c.cn=[0,1,2,3].map(()=>state.corner)})}
   else return null;
-  return{cells:cells.map(a=>a[2]),run,box:{x:(wx(r.i0)+wx(r.i1))/2,z:(wz(r.j0)+wz(r.j1))/2,y:(y0+y1)/2,sx:r.i1-r.i0+1.02,sy:y1-y0,sz:r.j1-r.j0+1.02},col:TCOL[t],w:r.i1-r.i0+1,h:r.j1-r.j0+1,snd:t==='erase'?'down':'up',lv:Lb,pop:t==='build'||t==='erase'?Lb:0}}
+  return{cells:cells.map(a=>a[2]),run,box:{x:(wx(r.i0)+wx(r.i1))/2,z:(wz(r.j0)+wz(r.j1))/2,y:(y0+y1)/2,sx:r.i1-r.i0+1.02,sy:y1-y0,sz:r.j1-r.j0+1.02},col:TCOL[t],w:r.i1-r.i0+1,h:r.j1-r.j0+1,snd:t==='erase'?'down':'up',lv:Lb,pop:t==='build'||t==='erase'?Lb:0,org:ix(g.i0,g.j0)}}
 // ============================================================ Magnetbahn-Züge
 const trainG=new THREE.Group();scene.add(trainG);const trains=[],trainPool=[];
 const TCAR=.7,TGAP=.74,TH=.46;   // Wagenlänge, Wagenabstand, Wagenhöhe (Maßstab 1 Feld = 5 m)
@@ -2346,7 +2803,7 @@ const lbl=$('#lbl');
 function label(t,x,y){if(!t){lbl.style.display='none';return}lbl.textContent=t;lbl.style.display='block';lbl.style.left=x+'px';lbl.style.top=y+'px'}
 const ptrs=new Map();let gest=null,lpT=0,hoverXY=null,hoverReq=0,lastPtr='mouse';
 let lastAt=null;   // Ort der letzten Bauaktion, dort sprühen die Belohnungsfunken
-function apply(pl){const pre=G.map(cloneCell),s0=snap();pl.run();const why=guardWhy(pre);if(why){G=pre;refuse(why);return false}pushUndo(s0);lastAt=pl.box?{x:pl.box.x,y:pl.box.y+pl.box.sy/2,z:pl.box.z}:pl.cells&&pl.cells.length?{x:wx(pl.cells[0]%N),y:D+topOf(G[pl.cells[0]].m)*H,z:wz((pl.cells[0]/N)|0)}:lastAt;const now=T;(pl.cells||[]).forEach(n=>{BIRTH[n]=now;BLV[n]=pl.pop||0});rebuild();autosave();
+function apply(pl){const pre=G.map(cloneCell),s0=snap();pl.run();const why=guardWhy(pre);if(why){G=pre;refuse(why);return false}pushUndo(s0);lastAt=pl.box?{x:pl.box.x,y:pl.box.y+pl.box.sy/2,z:pl.box.z}:pl.cells&&pl.cells.length?{x:wx(pl.cells[0]%N),y:D+topOf(G[pl.cells[0]].m)*H,z:wz((pl.cells[0]/N)|0)}:lastAt;const now=T;(pl.cells||[]).forEach(n=>{BIRTH[n]=now;BLV[n]=pl.pop||0});feelStagger(pl.cells,now,pl.org);feelArm(pre);rebuild();autosave();
   const b=pl.box;if(b)burst(b.x,b.y+b.sy/2,b.z,pl.col,pl.snd==='down'?14:24);else burstCells(pl.cells);sfx(pl.snd,pl.lv);if(pl.snd==='down')glitch(.5);hintStep();return true}
 function doAction(x,y,erase){const pl=makePlan(pick(x,y),erase?'erase':state.tool);if(!pl){sfx('nope');return}if(pl.refuse){refuse(pl.refuse);return}apply(pl);if(lastPtr==='mouse')hover(x,y)}
 function hover(x,y){if(gest)return;const hit=pick(x,y);if(state.tool==='shape'){ghost.visible=false;const r=regionOf(hit);showRegion(r);if(!r&&hit&&hit.ground&&isPk(G[ix(hit.i,hit.j)]))showGhost(makePlan(hit,'shape'));return}
@@ -2444,10 +2901,11 @@ function pullMove(e){const g=gest,p=g.hit.p;let a=project(p.x,p.y,p.z),b;
   label(g.face==='top'?(delta>=0?tr('↑ {count} Etagen',{count:delta}):tr('↓ {count} Etagen',{count:-delta})):g.face==='bottom'?(delta>=0?tr('↓ {count} Etagen nach unten',{count:delta}):tr('↑ {count} Etagen weg',{count:-delta})):(delta>=0?tr('→ {count} Felder raus',{count:delta}):tr('← {count} Felder rein',{count:-delta})),e.clientX,e.clientY);
   if(delta===g.delta)return;
   if(!g.baseSnap){g.baseSnap=snap();g.baseG=G.map(c=>({...c,sg:c.sg.slice(),cn:c.cn?c.cn.slice():undefined}))}
+  /*AAA-FEEL*/feelArm();
   G=g.baseG.map(c=>({...c,sg:c.sg.slice(),cn:c.cn?c.cn.slice():undefined}));
   const changed=pullApply(g,delta),why=guardWhy(g.baseG);if(why){G=g.baseG.map(cloneCell);g.delta=0;g.changed=[];label(tr(why),e.clientX,e.clientY);showArea(1.5);rebuild();showRegion(curRegion(g));return}
   const now=T,lv=g.face==='top'?Math.max(0,g.k+Math.min(0,delta)+1):g.face==='bottom'?Math.max(0,g.k-delta):g.one?g.k:Math.max(0,(segOf(G[g.cells[0]].m,g.k)||[0])[0]);
-  changed.forEach(n=>{BIRTH[n]=now;BLV[n]=lv});g.changed=changed;g.delta=delta;ghost.visible=false;rebuild();showRegion(curRegion(g));sfx(delta>0?'up':'down',Math.abs(delta)+2)}
+  changed.forEach(n=>{BIRTH[n]=now;BLV[n]=lv});feelStagger(changed,now,ix(g.hit.i,g.hit.j));g.changed=changed;g.delta=delta;ghost.visible=false;rebuild();showRegion(curRegion(g));sfx(delta>0?'up':'down',Math.abs(delta)+2)}
 function parkMove(e){const g=gest,p=g.hit.p,a=project(p.x,p.y,p.z),b=project(p.x,p.y+H,p.z),vx=b[0]-a[0],vy=b[1]-a[1],l2=Math.max(400,vx*vx+vy*vy);
   const want=g.lv0+Math.round(((e.clientX-g.x)*vx+(e.clientY-g.y)*vy)/l2),lv=clampI(want,0,Math.max(g.lv0,parkMax())),c=G[g.ci];
   label(tr('{name} · Ebene {level}',{name:tr(PKN[lv]),level:lv})+(pkFit({...c,pk:lv})<lv?tr(' (zu wenig Platz)'):'')+(want>lv&&lv<PKMAX?tr(' · mehr schaltet „Grüne Lunge“ frei'):''),e.clientX,e.clientY);if(lv===g.lv)return;
@@ -2516,6 +2974,8 @@ function stats(){
   $('#dist').textContent=districtLabel()
 }
 function rebuild(){streetMarks.clear();buildAll();buildStreetGraph();rebuildAux();rebuildTrains();updLanes();rebuildPeds();rebuildGCars();stats()}
+/*AAA-LICHT*/ rebuild=(f=>function(){f();lichtSoon()})(rebuild);   // nach jedem Neubau Licht- und Höhenkarte neu backen (gebündelt, s. lichtSoon)
+/*AAA-LICHT*/ onQuality(q=>{LICHT.sky.value=q?.9:1;LICHT.cs.value=q?.55:1});   // Höhenkarten-AO: Q0 voll (kein GTAO), ab Hoch schwächer, sonst doppelt mit GTAO
 let glitchV=0;const glitch=v=>{glitchV=Math.max(glitchV,v)};
 const hintEl=$('#hint');let hintN=0;function updateIntroHint(){hintEl.textContent=tr(coarse?'Ein Finger baut und zieht Flächen · zwei Finger drehen und zoomen · lange drücken reißt ab':'Linke Maustaste baut und zieht · rechts ziehen dreht · Rechtsklick reißt ab · Rad zoomt · WASD schiebt · 1–8 Werkzeug · Strg+Z zurück')}
 updateIntroHint();
@@ -2558,7 +3018,7 @@ $('#language').onchange=e=>{
   translateLabels();translateTools();stats();progUI();updateIntroHint();updatePullHint();updateSaveNote();
   $('#rowHintP').textContent=tr(HINTS[state.tool]||'')+(state.tool==='park'?tr(HINTS.parkRoof):'');
   $('#tLbl').textContent=tr(tiltOn?'An':'Aus');
-  $('#qLbl').textContent=tr(Q?'Hoch':'Schonend');
+  $('#qLbl').textContent=tr(QN[Q]);
   $('#rLbl').textContent=tr(retro?'An':'Aus');
   $('#toast').classList.remove('show');
 };
@@ -2570,7 +3030,7 @@ menu.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const m=b
   else if(m==='copy'){const code=encode(snap());try{await navigator.clipboard.writeText(code);toast('Stadt-Code kopiert')}catch(err){openDlg('copy',code)}}
   else if(m==='paste')openDlg('paste','');
   else if(m==='orbit')toggleOrbit();else if(m==='photo')photo(true);else if(m==='tilt')toggleTilt();
-  else if(m==='quality'){setQuality(Q?0:1,true);toast(Q?'Effekte: Hoch':'Effekte: Schonend')}
+  else if(m==='quality'){setQuality((Q+1)%3,true);toast('Effekte: '+QN[Q])}
   else if(m==='retro'){retro=!retro;fx.uniforms.uScan.value=retro?.09:0;fx.uniforms.uCA.value=retro?2.2:.4;$('#rLbl').textContent=tr(retro?'An':'Aus')}
   if(m!=='quality'&&m!=='retro'&&m!=='tilt')menuOpen(false)};
 const dlg=$('#dlg');let dlgMode='';
@@ -2711,7 +3171,9 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;UT.val
   if(hl.count)hlMat.opacity=.3+.12*Math.sin(T*5);
   if(areaLine.visible){areaFlash=Math.max(0,areaFlash-dt);areaMat.opacity=.22+.08*Math.sin(T*2)+Math.min(1,areaFlash)*.6*(.6+.4*Math.sin(T*14))}
   updCars(dt);updGCars(dt);updPeds(dt);updSparks(dt);updTrains(dt);
+  /*AAA-FEEL*/feelTick();
   if(updWeather(dt)||atmoDirty){atmoDirty=false;computeAP();applyAP()}
+  /*AAA-MAT*/ matUpd(dt);
   matBlink.color.setScalar(Math.sin(T*2.6)>.55?1:.08);matSign.color.setScalar(.93+.07*Math.sin(T*1.7)*(Math.random()<.02?-6:1));
   for(let a=0;a<3;a++){const ph=T/7+a*.33,f=ph%1,id=(Math.floor(ph)*3+a*2)%6;if(matAd[a].map!==tex.ads[id])matAd[a].map=tex.ads[id];matAd[a].color.setScalar(f<.04?(Math.random()<.5?2.2:.25):1);
     const pf=(T/9)%1,pid=(Math.floor(T/9)+a)%3;if(matAdP[a].map!==tex.adsP[pid])matAdP[a].map=tex.adsP[pid];matAdP[a].color.setScalar(pf<.035?(Math.random()<.5?2.2:.25):1.05)}
@@ -2721,12 +3183,20 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;UT.val
   if(tiltOn){tiltV3.copy(faceHL.visible?faceHL.position:controls.target).project(camera);const fy=Math.max(.15,Math.min(.85,(tiltV3.y+1)/2));   // beim Zielen mit Neon liegt die scharfe Zone auf der Fläche
    tiltR+=(fy-tiltR)*Math.min(1,dt*4);tiltH.uniforms.uR.value=tiltV.uniforms.uR.value=tiltR}
   glitchV*=Math.pow(.02,dt);fx.uniforms.uGlitch.value=glitchV;
-  composer.render();
-  if(!fpsDone){fpsT+=dt;if(fpsT>2){fpsN++;if(fpsT>6){fpsDone=true;const fps=fpsN/4;if(fps<24&&Q&&!qManual){setQuality(0,false);toast('Effekte reduziert, damit alles flüssig läuft')}}}}
+  if(!FB.hold)composer.render();
+  frameBudget(now);
   requestAnimationFrame(frame)}
-requestAnimationFrame(t=>{last=t;frame(t);const l=$('#load');l.style.opacity='0';setTimeout(()=>l.remove(),900)});
+/*AAA-P0*/ if(intro)intro.pause();
+precompile(false).then(()=>{if(intro)intro.resume();requestAnimationFrame(t=>{last=t;FB.prev=t;frame(t);const l=$('#load');l.style.opacity='0';setTimeout(()=>l.remove(),900)})});
 window.NEON={renderer,   // renderer: für tests/metriken.py (Draw-Calls, Dreiecke)
   STAT,get crowns(){return CROWN.size},skyList:SKYL,autoSigns:(i,j)=>autoList(G[ix(i,j)],ix(i,j)),neonCover,BBON,gcarList:gcars,PROG,progEval,progReset,progCommit,inArea,get heliPads(){return[...new Set(HELI.values())].length},trains,signCover,wideOf,faceHL,setHour,setWeather,nextDaytime,wth,get hour(){return hour},AP,idleState:()=>({idle,mouseXY,over:overUI(),can:canIdle()}),roadAxis,roadKind,setPullMode,killIntro,get G(){return G},set G(v){G=v},rebuild,snap,load,restore,pick,makePlan,apply,setTool,generate,state,STATS,B,undo,redo,rectPlan,extrude,pullApply,regionOf,topRegion,botRegion,sideRegion,project,setQuality,setTilt,camera,controls,hl,keys,KV,topOf,rng,segOf,get tiltOn(){return tiltOn},get gcars(){return gcars.length},get undoN(){return undoS.length},get T(){return T}};
+/*AAA-MAT*/ Object.defineProperty(window.NEON,'mat',{value:{U:MATU,get pud(){return MAT.pud},set pud(v){MAT.pud=v;MATU.pud.value=v},get rt(){return water.getRenderTarget()},get rtSize(){const t=water.getRenderTarget();return[t.width,t.height]},get asphProgram(){const m=B.asph.mesh,p=m&&renderer.properties.get(m.material).currentProgram;return p?p.cacheKey:''}}});
+/*AAA-P0*/ Object.defineProperties(window.NEON,{Q:{get(){return Q}},qManual:{get(){return qManual}},pixelRatio:{get(){return renderer.getPixelRatio()}},onQuality:{value:onQuality},precompile:{value:precompile},FB:{value:FB},
+  autoRes:{get(){return FB.on},set(v){FB.on=!!v;FB.slow=FB.fast=0;if(!v&&FB.dyn<9){FB.dyn=9;onResize()}}}});   // autoRes=false: Regelung aus, Pixeldichte zurück auf den Nennwert der Stufe
+/*AAA-LICHT*/ Object.defineProperties(window.NEON,{licht:{value:LICHT},lichtBake:{value:lichtBake}});
+/*AAA-FOG*/ Object.defineProperties(window.NEON,{FOGH:{value:FOGH},FOGHC:{value:FOGHC},FOGP:{value:FOGP},hfog:{value:{K:HFOG.K,apply:applyHFog}}});   // Höhennebel-Parameter (A, 1/Skalenhöhe, h0, Exp²) und Farbe – für tests/pruefung.py
+/*AAA-AA*/ window.NEON.aa=AA;
+/*AAA-FEEL*/ Object.defineProperty(window.NEON,'feel',{value:{S:FEEL,U:FEELU,ring:feelRing,ghost:feelGhost,dust:feelDust,get active(){return feelRing.count>0||feelGhost.count>0||fdGeo.drawRange.count>0},get last(){return FEEL.last},get T(){return T}}});
 }
 </script>
 <script>setTimeout(function(){var l=document.getElementById('load');if(l&&!window.NEON){document.getElementById('loadP').textContent=tr('three.js konnte nicht geladen werden. Prüfe die Verbindung und lade die Seite neu.');}},15000);</script>
