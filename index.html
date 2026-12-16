@@ -540,6 +540,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';   /*AAA-AA*/
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';   /*AAA-AA*/
 import { Reflector } from 'three/addons/objects/Reflector.js';
 {
 const $=s=>document.querySelector(s);
@@ -958,6 +960,30 @@ const matRoof=popify(new THREE.MeshStandardMaterial({roughness:.5,metalness:.3,f
 const matWin=[0,1,2,3].map(s=>popify(new THREE.MeshBasicMaterial({map:tex.win[s]}),{room:1}));
 const matShop=popify(new THREE.MeshBasicMaterial({map:tex.shop}),{room:2});
 const matGlow=popify(new THREE.MeshBasicMaterial());
+/*AAA-AA Mindestbreite für Leucht-Instanzen: Leisten, Röhren und Kanten im Eimer-Material matGlow (glow, gsph, tree, strutG, ring, arch)
+  sind oft schmaler als ein Pixel und krabbeln beim Drehen. Der Vertex-Shader misst je Instanz die Bildschirmbreite: die drei Achsen
+  werden in Pixel auf den Bildschirm projiziert, die längste gibt die Linienrichtung, die beiden anderen quer dazu die Breite. Liegt sie unter AAW Pixel, werden diese Achsen aufgeweitet (höchstens 6×)
+  und die Helligkeit im selben Verhältnis gesenkt (gleiche Lichtmenge pro Bild). Kostet nur ein paar Vertex-Befehle.*/
+const AAW={value:1};
+function aaThin(mat){const ob=mat.onBeforeCompile,ok=mat.customProgramCacheKey;
+  mat.onBeforeCompile=(sh,r)=>{ob(sh,r);sh.uniforms.uAAs=US;sh.uniforms.uAAw=AAW;
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform float uAAs,uAAw;varying float vAAk;').replace('#include <begin_vertex>',`#include <begin_vertex>
+vAAk=1.0;
+#ifdef USE_INSTANCING
+if(uAAw>0.0){vec4 ac=viewMatrix*modelMatrix*instanceMatrix[3];float aD=max(-ac.z,0.05),ak=uAAs/aD;mat3 aV=mat3(viewMatrix)*mat3(modelMatrix);
+vec3 b0=aV*instanceMatrix[0].xyz,b1=aV*instanceMatrix[1].xyz,b2=aV*instanceMatrix[2].xyz;
+vec2 s0=(b0.xy+ac.xy*b0.z/aD)*ak,s1=(b1.xy+ac.xy*b1.z/aD)*ak,s2=(b2.xy+ac.xy*b2.z/aD)*ak;
+vec3 ae=vec3(length(s0),length(s1),length(s2));float am=max(ae.x,max(ae.y,ae.z));
+vec3 kp=ae.x>=am?vec3(1.0,0.0,0.0):(ae.y>=am?vec3(0.0,1.0,0.0):vec3(0.0,0.0,1.0));
+vec2 sl=kp.x>0.5?s0:(kp.y>0.5?s1:s2),an=vec2(-sl.y,sl.x)/max(am,1e-6);
+float aw=dot(abs(vec3(dot(s0,an),dot(s1,an),dot(s2,an))),vec3(1.0)-kp);
+if(aw<uAAw&&aw>1e-4){float ag=min(uAAw/aw,6.0);
+transformed*=mix(vec3(ag),vec3(1.0),kp);vAAk=1.0/ag;}}
+#endif`);
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vAAk;').replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=vAAk;')};
+  mat.customProgramCacheKey=()=>ok()+'aa1';return mat}
+aaThin(matGlow);
+/*AAA-AA Ende*/
 const matRefl=popify(new THREE.MeshBasicMaterial({map:tex.refl,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));   // Lichtspiegelung auf nassem Boden
 const matLeaf=popify(new THREE.MeshStandardMaterial({roughness:.85,metalness:0,flatShading:true,envMapIntensity:.35}),{bounce:true});   // echtes Laub im Park
 const matSign=popify(new THREE.MeshBasicMaterial({map:tex.atlas,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}),{atlas:true});
@@ -2183,6 +2209,25 @@ function setQuality(q,manual){q=Math.max(0,Math.min(2,q|0));const q0=Q,re=!!q!==
   for(const t of[composer.renderTarget1,composer.renderTarget2])if(t.samples!==(q?4:0)){t.samples=q?4:0;t.dispose()}
   if(re)scene.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true)});
   if(re)for(const k in B)B[k].mat.needsUpdate=true;$('#qLbl').textContent=tr(QN[q]);onResize();qAfter(q,q0,manual,re)}
+/*AAA-AA Kantenglättung im LDR, direkt nach dem OutputPass (Tone Mapping + sRGB) und vor Tilt-Shift/fx:
+  Q0 FXAA (1 Pass), Q1 SMAA (3 Pässe) plus 4×MSAA nur für das Szenenbild, Q2 SMAA plus 8×MSAA (vom Gerät begrenzt). Das MSAA-Resolve
+  vor dem Tone Mapping mittelt HDR-Werte und lässt helle Neonkanten treppig; erst die Glättung nach dem Tone Mapping greift dort.
+  SMAA allein glättet aber keine Geometrie unter einem Pixel (Fensterraster, Kleinteile) – gemessen flimmerte Q1 mit SMAA ohne
+  Szenen-MSAA deutlich stärker als vorher, mit Szenen-MSAA etwa wie vorher bei glatteren Kanten. Deshalb: MSAA nur noch im
+  RenderPass (eigenes Ziel, danach eine Kopie in den Lesepuffer), die Ping-Pong-Ziele des Composers laufen in allen Stufen ohne MSAA
+  (vorher in Q1 4× für jeden Vollbild-Pass mit Resolve: Bandbreite ohne Nutzen).*/
+const AA={composer,ms:false,msQ:1,smaa:new SMAAPass(1,1),fxaa:new ShaderPass(FXAAShader),rt:new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:4}),
+  copy:new ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`uniform sampler2D tDiffuse;varying vec2 vUv;void main(){gl_FragColor=texture2D(tDiffuse,vUv);}`}),AAW};
+AA.fxaa.setSize=(w,h)=>AA.fxaa.uniforms.resolution.value.set(1/Math.max(1,w),1/Math.max(1,h));
+{const i=composer.passes.findIndex(p=>p instanceof OutputPass)+1;composer.insertPass(AA.smaa,i);composer.insertPass(AA.fxaa,i+1);
+  const rp=composer.passes[0],rr=rp.render.bind(rp);rp.setSize=(w,h)=>AA.rt.setSize(w,h);
+  rp.render=(r,w,rb,dt,mk)=>{if(!AA.ms||rp.renderToScreen)return rr(r,w,rb,dt,mk);rr(r,w,AA.rt,dt,mk);AA.copy.render(r,rb,AA.rt)}}
+function aaQuality(q){AA.smaa.enabled=q>=1;AA.fxaa.enabled=q===0;AA.ms=q>=AA.msQ;AAW.value=1;const ns=q>=2?8:4;if(AA.rt.samples!==ns){AA.rt.samples=ns;AA.rt.dispose()}
+  for(const t of[composer.renderTarget1,composer.renderTarget2])if(t.samples!==0){t.samples=0;t.dispose()}
+  if(!AA.ms&&AA.rt.width>1){const w=AA.rt.width,h=AA.rt.height;AA.rt.dispose();AA.rt.setSize(w,h)}}
+onQuality(aaQuality);
+/*AAA-AA Ende*/
 // ============================================================ Ton (Tone.js): Synth-Pad, Bass, Pluck pro Etage, Regenrauschen
 const AU={on:false,ready:false};
 async function audioInit(){if(AU.ready)return true;if(!window.Tone)return false;try{await Tone.start();
@@ -2773,6 +2818,7 @@ window.NEON={renderer,   // renderer: für tests/metriken.py (Draw-Calls, Dreiec
   STAT,get crowns(){return CROWN.size},skyList:SKYL,autoSigns:(i,j)=>autoList(G[ix(i,j)],ix(i,j)),neonCover,BBON,gcarList:gcars,PROG,progEval,progReset,progCommit,inArea,get heliPads(){return[...new Set(HELI.values())].length},trains,signCover,wideOf,faceHL,setHour,setWeather,nextDaytime,wth,get hour(){return hour},AP,idleState:()=>({idle,mouseXY,over:overUI(),can:canIdle()}),roadAxis,roadKind,setPullMode,killIntro,get G(){return G},set G(v){G=v},rebuild,snap,load,restore,pick,makePlan,apply,setTool,generate,state,STATS,B,undo,redo,rectPlan,extrude,pullApply,regionOf,topRegion,botRegion,sideRegion,project,setQuality,setTilt,camera,controls,hl,keys,KV,topOf,rng,segOf,get tiltOn(){return tiltOn},get gcars(){return gcars.length},get undoN(){return undoS.length},get T(){return T}};
 /*AAA-P0*/ Object.defineProperties(window.NEON,{Q:{get(){return Q}},qManual:{get(){return qManual}},pixelRatio:{get(){return renderer.getPixelRatio()}},onQuality:{value:onQuality},precompile:{value:precompile},FB:{value:FB},
   autoRes:{get(){return FB.on},set(v){FB.on=!!v;FB.slow=FB.fast=0;if(!v&&FB.dyn<9){FB.dyn=9;onResize()}}}});   // autoRes=false: Regelung aus, Pixeldichte zurück auf den Nennwert der Stufe
+/*AAA-AA*/ window.NEON.aa=AA;
 }
 </script>
 <script>setTimeout(function(){var l=document.getElementById('load');if(l&&!window.NEON){document.getElementById('loadP').textContent=tr('three.js konnte nicht geladen werden. Prüfe die Verbindung und lade die Seite neu.');}},15000);</script>
