@@ -587,6 +587,9 @@ scene.fog=new THREE.FogExp2(0x170b26,0.03);
 // Kosten: ein vec3-Varying und zwei exp() je Pixel. Parameter in FOGH (geteiltes Float32Array – UniformsUtils.clone kopiert
 // Arrays nicht, so hängen alle Materialien am selben Wert): x=A, y=b=1/Skalenhöhe, z=h0, w=Exp²-Dichte (für eigene Shader).
 const FOGH=new Float32Array([0,.75,0,.03]),FOGHC=new Float32Array([0,0,0]);
+// LOOK: Leuchtendes (Neon, Fenster, Schilder) sticht durch den Bodennebel: optische Dicke des Höhenanteils sinkt mit der Helligkeit
+// des Fragments (linear, vor dem Tone Mapping) – FOGP: x..y = Helligkeitsbereich, z = Abschwächung (0 = aus). Gegen den Grauschleier auf Neon.
+const FOGP=new Float32Array([.5,2,.75,0]);
 const HFOG_GLSL=`uniform vec4 fogHgt;uniform vec3 fogHCol;
 float hFogSeg(float y0,float y1,float L){float b=fogHgt.y,dy=y1-y0,e0=exp(-b*y0);return L*(abs(b*dy)>1e-4?(e0-exp(-b*y1))/(b*dy):e0);}
 float hFogOD(vec3 rel){float L=length(rel),yc=cameraPosition.y-fogHgt.z,yf=yc+rel.y;
@@ -604,6 +607,7 @@ vFogRel=mvPosition.xyz*mat3(viewMatrix);
 #endif`;
 THREE.ShaderChunk.fog_pars_fragment=`#ifdef USE_FOG
 uniform vec3 fogColor;
+uniform vec4 fogHPun;
 varying float vFogDepth;
 varying vec3 vFogRel;
 #ifdef FOG_EXP2
@@ -621,10 +625,11 @@ float fogOD=fogDensity*fogDensity*vFogDepth*vFogDepth;
 float fogOD=-log(max(1.0-smoothstep(fogNear,fogFar,vFogDepth),1e-4));
 #endif
 float fogODh=hFogOD(vFogRel);
+fogODh*=1.0-fogHPun.z*smoothstep(fogHPun.x,fogHPun.y,max(gl_FragColor.r,max(gl_FragColor.g,gl_FragColor.b)));
 float fogFactor=1.0-exp(-fogOD-fogODh);
 gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(fogColor,fogHCol,fogODh/max(fogOD+fogODh,1e-5)),fogFactor);
 #endif`;
-for(const k in THREE.ShaderLib){const u=THREE.ShaderLib[k].uniforms;if(u&&u.fogColor){u.fogHgt={value:FOGH};u.fogHCol={value:FOGHC}}}
+for(const k in THREE.ShaderLib){const u=THREE.ShaderLib[k].uniforms;if(u&&u.fogColor){u.fogHgt={value:FOGH};u.fogHCol={value:FOGHC};u.fogHPun={value:FOGP}}}
 // eigene ShaderMaterials (Regen, Dampf, Schnee …): Durchlässigkeit hFogT im Vertex-Shader, Alpha damit dämpfen
 function hfogMat(mat,vRep,fRep){const s0=mat.vertexShader,f0=mat.fragmentShader;mat.uniforms.fogHgt={value:FOGH};mat.uniforms.fogHCol={value:FOGHC};
   mat.vertexShader=HFOG_GLSL+'varying float vHfT;\n'+mat.vertexShader.replace(vRep[0],vRep[1]);mat.fragmentShader='varying float vHfT;\n'+mat.fragmentShader.replace(fRep[0],fRep[1]);
@@ -933,9 +938,10 @@ const BOUNCE={a:{value:new THREE.Color()},b:{value:new THREE.Color()},s:{value:.
 const LM_N=128,LM_E=24;   // Texel je Seite, Kantenlänge in Welt-Einheiten (Feld ±10 plus Rand); 1 Feld ≈ 5,3 Texel (Licht ist niederfrequent)
 function lichtTex(n=LM_N){const t=new THREE.DataTexture(new Uint16Array(n*n*4),n,n,THREE.RGBAFormat,THREE.HalfFloatType);   // Half-Float: in WebGL2 immer linear filterbar (auch Handy)
   t.magFilter=t.minFilter=THREE.LinearFilter;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;t.generateMipmaps=false;t.needsUpdate=true;return t}
-const LICHT={lm:{value:lichtTex()},on:{value:0},gain:10,bakes:0,ms:0,L:null,src:0};
-// Leucht-Eimer, Gewicht (Helligkeit je Fläche), 1 = flach an der Fassade (Klecks vor die Fassade rücken); Blinker zählen gemittelt, Spiegel-Decals (refl) gar nicht
-const LICHT_SRC=[['win',.15,1],['winR',.15],['winC',.15],['shop',1,1],['glow',1],['gsph',1.3],['tree',.5],['strutG',.8],['ring',.8],['arch',.8],['sign',1.4],['ad',.7,1],['adP',.7,1],['blink',.25]];
+const LICHT={lm:{value:lichtTex()},on:{value:0},gain:10,bakes:0,ms:0,L:null,src:0,sat:{value:5},bk:{value:.35},k:{value:1.25}};   // LOOK: sat = Sättigungsexponent, bk = Abschwächung des Sinus-Bounce, k = Stärke
+// Leucht-Eimer, Gewicht (Helligkeit je Fläche), 1 = flach an der Fassade (Klecks vor die Fassade rücken); Blinker zählen gemittelt, Spiegel-Decals (refl) gar nicht.
+// LOOK: weiße/warm-neutrale Quellen (Werbetafeln: Instanzfarbe weiß, Farbe steckt in der Textur; Fenster, Läden, Laternen) schwächer, sonst graues Mischlicht
+const LICHT_SRC=[['win',.07,1],['winR',.07],['winC',.07],['shop',.6,1],['glow',1],['gsph',.7],['tree',.5],['strutG',.8],['ring',.8],['arch',.8],['sign',1.4],['ad',.25,1],['adP',.25,1],['blink',.25]];
 // Segmentweise Kastenfilter-Unschärfe (gleitende Summe, O(n) unabhängig vom Radius) über ch Kanäle, it Durchgänge je Richtung.
 // bar (optional, Uint8 je Texel): Licht fließt nur zwischen Texeln derselben Klasse (gegen Light Leaking durch Wände).
 function lichtBlur(A,ch,r,it,bar,n=LM_N){const P=new Float64Array((n+1)*ch),T=new Float32Array(n*ch),k=1/(2*r+1);
@@ -984,7 +990,7 @@ function lichtBake(extra){const t0=performance.now(),n=LM_N,s=n/LM_E,h0=LM_E/2,C
 let _lT=0,_lLast=-1e9;
 function lichtSoon(){if(_lT)return;const w=Math.max(0,150-(performance.now()-_lLast));_lT=setTimeout(lichtFlush,_lLast<0?0:w)}
 function lichtFlush(){if(_lT){clearTimeout(_lT);_lT=0}_lLast=performance.now();lichtBake()}
-LICHT.flush=lichtFlush;LICHT.pending=()=>!!_lT;
+LICHT.flush=lichtFlush;LICHT.pending=()=>!!_lT;LICHT.SRC=LICHT_SRC;
 // Lichtkarte am Ort (x,z) nach der Normierung, für Tests: [r,g,b,Höhe]
 LICHT.at=(x,z)=>{const n=LM_N,i=Math.max(0,Math.min(n-1,Math.round((x+LM_E/2)*n/LM_E-.5))),j=Math.max(0,Math.min(n-1,Math.round((z+LM_E/2)*n/LM_E-.5))),o=(j*n+i)*5,L=LICHT.L,g=LICHT.gain*(n/LM_E)**2*.05;return L?[L[o]*g,L[o+1]*g,L[o+2]*g,L[o+4]>1e-6?L[o+3]/L[o+4]:0]:null};
 // ----- Höhenkarte (P4): top-down Max-Höhe je Texel aus den Instanz-Eimern (Welt-AABB je Instanz), im selben Neubau-Durchgang.
@@ -1009,8 +1015,8 @@ LICHT.hAt=(x,z)=>{const n=HM_N,i=Math.max(0,Math.min(n-1,Math.round((x+LM_E/2)*n
 // Shader-Teil (aus popify für bounce/wuv-Materialien): Lichtkarte als Emission, Sinus-Bounce wird abgeschwächt, solange die Karte da ist.
 // Wände lesen die Karte 0,35 vor sich (Normale), so nehmen sie das Licht ihrer Straßenseite an; nach oben klingt es ab, nach unten kaum.
 const LICHT_SIN='totalEmissiveRadiance+=mix(uBA,uBB,bm)*bh*uBS*diffuseColor.rgb;}';
-function lichtPatch(sh){Object.assign(sh.uniforms,{uLM:LICHT.lm,uLMon:LICHT.on,uHM:LICHT.hm,uSkyK:LICHT.sky,uConK:LICHT.cs});
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uLM,uHM;uniform float uLMon,uSkyK,uConK;');
+function lichtPatch(sh){Object.assign(sh.uniforms,{uLM:LICHT.lm,uLMon:LICHT.on,uHM:LICHT.hm,uSkyK:LICHT.sky,uConK:LICHT.cs,uLMsat:LICHT.sat,uLMbk:LICHT.bk,uLMk:LICHT.k});
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uLM,uHM;uniform float uLMon,uSkyK,uConK,uLMsat,uLMbk,uLMk;');
   // P4: nach aomap_fragment (dort wirkt sonst nur eine aoMap) indirektes Licht und Spiegelung mit der Höhenkarte dämpfen.
   // Himmels-Sicht: Wände messen 0,55 vor sich (die Gasse bzw. das Gegenüber), Böden und Dächer am Ort; o = wie weit die Umgebung höher ist.
   sh.fragmentShader=sh.fragmentShader.replace('#include <aomap_fragment>',`#include <aomap_fragment>
@@ -1023,11 +1029,11 @@ reflectedLight.indirectDiffuse*=hsky*(1.0-0.5*hcon);
 reflectedLight.indirectSpecular*=mix(1.0,hsky*hsky,0.7)*(1.0-0.5*hcon);
 reflectedLight.directDiffuse*=1.0-0.35*hcon;reflectedLight.directSpecular*=1.0-0.35*hcon;}`);
   if(!sh.fragmentShader.includes(LICHT_SIN)){console.warn('AAA-LICHT: Bounce-Zeile nicht gefunden');return}
-  sh.fragmentShader=sh.fragmentShader.replace(LICHT_SIN,`totalEmissiveRadiance+=mix(uBA,uBB,bm)*bh*uBS*diffuseColor.rgb*(1.0-0.55*uLMon);}
-{vec3 lnw=normalize(vNw);vec4 lm=texture2D(uLM,(vWp.xz+lnw.xz*0.35)/${LM_E.toFixed(1)}+0.5);lm.rgb=max(mix(vec3(dot(lm.rgb,vec3(0.333))),lm.rgb,1.35),0.0);   // etwas satter: Mischlicht vieler Quellen wird sonst grau
+  sh.fragmentShader=sh.fragmentShader.replace(LICHT_SIN,`totalEmissiveRadiance+=mix(uBA,uBB,bm)*bh*uBS*diffuseColor.rgb*(1.0-uLMbk*uLMon);}
+{vec3 lnw=normalize(vNw);vec4 lm=texture2D(uLM,(vWp.xz+lnw.xz*0.35)/${LM_E.toFixed(1)}+0.5);{float lmx=max(max(lm.r,lm.g),max(lm.b,1e-5));lm.rgb=lmx*pow(max(lm.rgb,0.0)/lmx,vec3(uLMsat));}   // LOOK: farbtonerhaltend satter (Nebenkanäle ^uLMsat, Hauptkanal bleibt): Mischlicht vieler Quellen wird sonst grau
 float ldh=vWp.y-lm.a,latt=exp(-max(ldh,0.0)*0.55)*exp(-max(-ldh,0.0)*0.1);
 float lnf=0.8+0.2*max(lnw.y,0.0)+0.4*max(-lnw.y,0.0)*step(0.0,ldh);
-totalEmissiveRadiance+=lm.rgb*(latt*lnf*uBS*1.25*uLMon)*diffuseColor.rgb;}`)}
+totalEmissiveRadiance+=lm.rgb*(latt*lnf*uBS*uLMk*uLMon)*diffuseColor.rgb;}`)}
 /*AAA-LICHT Ende*/
 function popify(mat,{bounce=false,atlas=false,wuv=false,room=0,edge=false,tile=false,band=0}={}){
   if(tile&&(wuv||room)||edge&&!wuv)throw Error('popify: tile verträgt kein wuv/room, edge braucht wuv');
@@ -1359,7 +1365,7 @@ const waterLow=new THREE.Mesh(waterGeo,new THREE.MeshStandardMaterial({color:0x0
 // Der Wasser-Reflector rendert seine Spiegelung für die Ebene der Straßen/Plätze (y=D+0.012) statt y=0: Asphalt liest das
 // RT exakt, das 0,15 tiefer liegende Wasser liest es mit kleinem Versatz (unter den Wellen unsichtbar). Kein zweiter Szenen-Render.
 // Q0: kein Reflector (Fake-Streifen + Env), Q1: halbe Auflösung, Q2: volle Auflösung. Mips des RT = Unschärfe nach Rauheit.
-const MATY=D+.012,MATU={refT:{value:water.getRenderTarget().texture},refM:{value:new THREE.Matrix4()},pr:{value:0},pud:{value:0},lod:{value:6},stk:{value:0}};
+const MATY=D+.012,MATU={refT:{value:water.getRenderTarget().texture},refM:{value:new THREE.Matrix4()},pr:{value:0},pud:{value:0},lod:{value:6},stk:{value:0},lk:{value:1.2},rc:{value:1}};   // LOOK: lk = Mip-Unschärfe je Rauheit (vorher 1,7), rc = Knie der Spiegelhelligkeit
 const MAT={pud:-1,tgt:0};
 {const rt=water.getRenderTarget(),t=rt.texture;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter}
 function matRS(){return Q>=2?1:.5}   // Reflector-Auflösung relativ zum Bild
@@ -1372,9 +1378,9 @@ function matRS(){return Q>=2?1:.5}   // Reflector-Auflösung relativ zum Bild
   e[13]=y0;if(a)a.visible=av;if(f)f.visible=fv}}
 {const ob=matAsph.onBeforeCompile,ok=matAsph.customProgramCacheKey;
   matAsph.onBeforeCompile=(sh,r)=>{ob(sh,r);
-    sh.uniforms.uRefT=MATU.refT;sh.uniforms.uRefM=MATU.refM;sh.uniforms.uPR=MATU.pr;sh.uniforms.uPud=MATU.pud;sh.uniforms.uRefLod=MATU.lod;sh.uniforms.uRainP=water.material.uniforms.uRain;sh.uniforms.uTimeP=UT;
+    sh.uniforms.uRefT=MATU.refT;sh.uniforms.uRefM=MATU.refM;sh.uniforms.uPR=MATU.pr;sh.uniforms.uPud=MATU.pud;sh.uniforms.uRefLod=MATU.lod;sh.uniforms.uRefLk=MATU.lk;sh.uniforms.uRefC=MATU.rc;sh.uniforms.uRainP=water.material.uniforms.uRain;sh.uniforms.uTimeP=UT;
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
-uniform sampler2D uRefT;uniform mat4 uRefM;uniform float uPR,uPud,uRefLod,uRainP,uTimeP;`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+uniform sampler2D uRefT;uniform mat4 uRefM;uniform float uPR,uPud,uRefLod,uRefLk,uRefC,uRainP,uTimeP;`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
 float mPud=0.0;vec2 mRip=vec2(0.0);bool mTop=normalize(vNw).y>0.9&&vWp.y>${(MATY-.004).toFixed(3)};
 if(mTop&&uPud>0.001){   // Pfütze = Mulde der Asphaltkarte unter dem Wasserstand (Height-Based Blending)
 float dep=clamp((0.77-texture2D(roughnessMap,vRoughnessMapUv).g)/0.65,0.0,1.0),th=1.02-0.85*uPud;
@@ -1394,7 +1400,8 @@ radiance*=1.0-mAmt;   // Planarspiegelung ersetzt dort die Env-Box
 #endif`).replace('#include <opaque_fragment>',`if(mAmt>0.0){   // Planarspiegelung: klar in Pfützen, nass-glossy daneben
 float ro=clamp(roughnessFactor,0.04,1.0),amt=mAmt;
 vec4 pc=uRefM*vec4(vWp,1.0);vec2 uv=clamp(pc.xy/pc.w+(normal.xy-nonPerturbedNormal.xy)*0.05+mRip*0.012,0.0,1.0);
-vec3 rc=textureLod(uRefT,uv,clamp((ro-0.04)*uRefLod*1.7,0.0,uRefLod)).rgb;
+vec3 rc=textureLod(uRefT,uv,clamp((ro-0.04)*uRefLod*uRefLk,0.0,uRefLod)).rgb;
+{float rl=max(rc.r,max(rc.g,rc.b));rc*=rl/(rl+uRefC+1e-6);}   // LOOK: weiches Knie – Neon und Scheinwerfer spiegeln, matter Nebelhimmel kaum (sonst graue Pfützen)
 outgoingLight=outgoingLight*(1.0-0.3*amt)+rc*amt;}
 #include <opaque_fragment>`)};
   matAsph.customProgramCacheKey=()=>ok()+'|mat'}
@@ -2483,15 +2490,18 @@ function applyAP(){glassHorizon.value.copy(AP.hor);glassSky.value.copy(AP.mid);s
   WETU.value=Math.min(1,wth.rain.v+wth.storm.v*.5)*(1-wth.snow.v);snow.visible=wth.snow.v>.01;snowMat.uniforms.uOp.value=.85*wth.snow.v;snowMat.uniforms.uCol.value.copy(AP.hs).lerp(C('#ffffff'),.75);SNOWU.value=snowCover}
 /*AAA-FOG*/ // Höhennebel-Parameter je Tageszeit und Wetter (läuft nach jedem applyAP): Bodennebel kräftig nachts, bei Nebel, Smog
 // und Regen, schwach mittags. Farbe = Nebelfarbe, nachts von unten mit der Neon-Mischfarbe (AP.ba/AP.bb) der Stadt angeleuchtet.
-const HFOG={col:new THREE.Color(),neon:new THREE.Color()};
-function applyHFog(){const nf=1-AP.day,r=wth.rain.v,s=wth.storm.v,n=wth.snow.v,f=wth.fog.v,m=wth.smog.v;
-  const A=.006+.04*nf+.02*r+.02*s+.03*n+.08*m+.2*f;
-  const Hs=1.3+.5*r+.8*n+1.3*m+1.1*f;   // Skalenhöhe in Feldern (1 = 5 m)
+// LOOK: K = Abstimmung (Dichte Grund/Nacht/Regen, Skalenhöhe Grund/Regen, Neon-Tönung Anteil/Helligkeit, nachts Sättigung×cs und Helligkeit×cl:
+// satter, dunkler Bodennebel statt Grauschleier; vorher .006/.04/.02, 1,3/.5, .35/.1, ohne cs/cl)
+const HFOG={col:new THREE.Color(),neon:new THREE.Color(),K:{a0:.003,an:.02,ar:.012,h0:1,hr:.3,nm:.35,nk:.06,cs:2.2,cl:.7},hsl:{h:0,s:0,l:0}};
+function applyHFog(){const nf=1-AP.day,r=wth.rain.v,s=wth.storm.v,n=wth.snow.v,f=wth.fog.v,m=wth.smog.v,K=HFOG.K;
+  const A=K.a0+K.an*nf+K.ar*r+.02*s+.03*n+.08*m+.2*f;
+  const Hs=K.h0+K.hr*r+.8*n+1.3*m+1.1*f;   // Skalenhöhe in Feldern (1 = 5 m)
   // bei Nebel/Smog wandert ein Teil der Distanzdichte in den Bodennebel: unten dichter, Turmspitzen ragen heraus
   const fd=Math.max(.008,AP.fd-.03*f-.012*m);scene.fog.density=fd;water.material.uniforms.uFogD.value=fd;
   FOGH[0]=A;FOGH[1]=1/Hs;FOGH[2]=0;FOGH[3]=fd;
-  HFOG.neon.copy(AP.ba).lerp(AP.bb,.5).multiplyScalar(.1);
-  HFOG.col.copy(AP.fog).lerp(HFOG.neon,.35*nf*(1-.75*Math.max(f,m)));
+  HFOG.neon.copy(AP.ba).lerp(AP.bb,.5).multiplyScalar(K.nk);
+  HFOG.col.copy(AP.fog).lerp(HFOG.neon,K.nm*nf*(1-.75*Math.max(f,m)));
+  {const q=HFOG.col.getHSL(HFOG.hsl);HFOG.col.setHSL(q.h,Math.min(1,q.s*(1+(K.cs-1)*nf)),q.l*(1+(K.cl-1)*nf))}
   FOGHC[0]=HFOG.col.r;FOGHC[1]=HFOG.col.g;FOGHC[2]=HFOG.col.b}
 {const ap0=applyAP;applyAP=function(){ap0();applyHFog()}}
 function updWeather(dt){let moving=false;for(const[k]of WX){const w=wth[k],to=w.on?1:0;if(w.v!==to){w.v+=Math.sign(to-w.v)*Math.min(Math.abs(to-w.v),dt/2.2);moving=true}}
@@ -2965,7 +2975,7 @@ function stats(){
 }
 function rebuild(){streetMarks.clear();buildAll();buildStreetGraph();rebuildAux();rebuildTrains();updLanes();rebuildPeds();rebuildGCars();stats()}
 /*AAA-LICHT*/ rebuild=(f=>function(){f();lichtSoon()})(rebuild);   // nach jedem Neubau Licht- und Höhenkarte neu backen (gebündelt, s. lichtSoon)
-/*AAA-LICHT*/ onQuality(q=>{LICHT.sky.value=q?.6:1;LICHT.cs.value=q?.55:1});   // Höhenkarten-AO: Q0 voll (kein GTAO), ab Hoch schwächer, sonst doppelt mit GTAO
+/*AAA-LICHT*/ onQuality(q=>{LICHT.sky.value=q?.9:1;LICHT.cs.value=q?.55:1});   // Höhenkarten-AO: Q0 voll (kein GTAO), ab Hoch schwächer, sonst doppelt mit GTAO
 let glitchV=0;const glitch=v=>{glitchV=Math.max(glitchV,v)};
 const hintEl=$('#hint');let hintN=0;function updateIntroHint(){hintEl.textContent=tr(coarse?'Ein Finger baut und zieht Flächen · zwei Finger drehen und zoomen · lange drücken reißt ab':'Linke Maustaste baut und zieht · rechts ziehen dreht · Rechtsklick reißt ab · Rad zoomt · WASD schiebt · 1–8 Werkzeug · Strg+Z zurück')}
 updateIntroHint();
@@ -3184,7 +3194,7 @@ window.NEON={renderer,   // renderer: für tests/metriken.py (Draw-Calls, Dreiec
 /*AAA-P0*/ Object.defineProperties(window.NEON,{Q:{get(){return Q}},qManual:{get(){return qManual}},pixelRatio:{get(){return renderer.getPixelRatio()}},onQuality:{value:onQuality},precompile:{value:precompile},FB:{value:FB},
   autoRes:{get(){return FB.on},set(v){FB.on=!!v;FB.slow=FB.fast=0;if(!v&&FB.dyn<9){FB.dyn=9;onResize()}}}});   // autoRes=false: Regelung aus, Pixeldichte zurück auf den Nennwert der Stufe
 /*AAA-LICHT*/ Object.defineProperties(window.NEON,{licht:{value:LICHT},lichtBake:{value:lichtBake}});
-/*AAA-FOG*/ Object.defineProperties(window.NEON,{FOGH:{value:FOGH},FOGHC:{value:FOGHC}});   // Höhennebel-Parameter (A, 1/Skalenhöhe, h0, Exp²) und Farbe – für tests/pruefung.py
+/*AAA-FOG*/ Object.defineProperties(window.NEON,{FOGH:{value:FOGH},FOGHC:{value:FOGHC},FOGP:{value:FOGP},hfog:{value:{K:HFOG.K,apply:applyHFog}}});   // Höhennebel-Parameter (A, 1/Skalenhöhe, h0, Exp²) und Farbe – für tests/pruefung.py
 /*AAA-AA*/ window.NEON.aa=AA;
 /*AAA-FEEL*/ Object.defineProperty(window.NEON,'feel',{value:{S:FEEL,U:FEELU,ring:feelRing,ghost:feelGhost,dust:feelDust,get active(){return feelRing.count>0||feelGhost.count>0||fdGeo.drawRange.count>0},get last(){return FEEL.last},get T(){return T}}});
 }

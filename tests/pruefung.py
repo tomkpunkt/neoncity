@@ -476,6 +476,16 @@ def desktop(p):
     pg.evaluate("NEON.setWeather('rain',true,true,true);NEON.setWeather('fog',false,true,true);NEON.setWeather('smog',false,true,true);NEON.setHour(%s)" % h0)
     pruefe('Höhennebel: dicht bei Nacht, Nebel und Smog, dünn am Mittag', nebel[0] > 2.5 * nacht[0] and smog[0] > 1.5 * nacht[0] and mittag[0] < 0.5 * nacht[0] and nebel[1] < nacht[1],
            f'Nacht {nacht}, Nebel {nebel}, Smog {smog}, Mittag {mittag}')
+    # Look-Abstimmung (AAA-LOOK): Neon sticht durch den Bodennebel, Nebelfarbe nachts satt statt grau, Spiegel-Knie, satte Lichtkarte
+    pg.evaluate("['rain','fog','smog'].forEach(k=>NEON.setWeather(k,false,true,true));NEON.setHour(22)")
+    pg.wait_for_timeout(600)
+    lk = pg.evaluate("""(()=>{const gl=NEON.renderer.getContext(),ps=NEON.renderer.info.programs||[];let pun=0,knie=0;
+      for(const p of ps){try{const f=gl.getShaderSource(p.fragmentShader);if(f.includes('fogHPun.z'))pun++;if(f.includes('uRefC'))knie++}catch(e){}}
+      const c=Array.from(NEON.FOGHC),mx=Math.max(...c),mn=Math.min(...c);
+      return {pun,knie,P:Array.from(NEON.FOGP),fsat:mx>0?1-mn/mx:0,rc:NEON.mat.U.rc.value,sat:NEON.licht.sat.value}})()""")
+    pg.evaluate("NEON.setWeather('rain',true,true,true);NEON.setHour(%s)" % h0)
+    pruefe('Look: Neon sticht durch den Bodennebel, Nebelfarbe nachts satt, Spiegel-Knie und satte Lichtkarte aktiv',
+           lk['pun'] >= 5 and lk['P'][2] > 0.3 and lk['fsat'] > 0.5 and lk['rc'] > 0 and lk['sat'] > 1, str(lk))
     # Qualitätsstufen und Bildzeit-Regelung (AAA-P0)
     pg.evaluate('NEON.autoRes=false')
     pg.evaluate('NEON.setQuality(1,false)')
