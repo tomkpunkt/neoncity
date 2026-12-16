@@ -426,6 +426,20 @@ def desktop(p):
     pruefe('Wetter-Menü: mehrere gleichzeitig wählbar', offen and zu and an == 'fog,rain,snow', an)
     pruefe('Knöpfe für Regen und Stimmung sind weg', alte == [False, False], str(alte))
     pg.evaluate("['snow','fog'].forEach(k=>NEON.setWeather(k,false,true,true))")
+    # Höhennebel (AAA-FOG): global in den Fog-Chunks, Parameter je Tageszeit und Wetter
+    hf = pg.evaluate("""(()=>{const gl=NEON.renderer.getContext(),ps=NEON.renderer.info.programs||[];let n=0;
+      for(const p of ps){try{if(gl.getShaderSource(p.fragmentShader).includes('hFogOD'))n++}catch(e){}}
+      return [n,ps.length,NEON.FOGH[0],NEON.FOGH[1],NEON.FOGHC[0]+NEON.FOGHC[1]+NEON.FOGHC[2]]})()""")
+    pruefe('Höhennebel: Shader enthalten ihn, Parameter gesetzt', hf[0] >= 5 and hf[2] > 0 and hf[3] > 0 and hf[4] > 0, str(hf))
+    h0 = pg.evaluate('NEON.hour')
+    def fogA(hr, wx):
+        pg.evaluate("['rain','fog','smog'].forEach(k=>NEON.setWeather(k,%s.includes(k),true,true));NEON.setHour(%s)" % (str(wx), hr))
+        pg.wait_for_timeout(400)
+        return pg.evaluate('[NEON.FOGH[0],NEON.FOGH[1]]')
+    nacht, nebel, smog, mittag = fogA(22, []), fogA(22, ['fog']), fogA(22, ['smog']), fogA(12, [])
+    pg.evaluate("NEON.setWeather('rain',true,true,true);NEON.setWeather('fog',false,true,true);NEON.setWeather('smog',false,true,true);NEON.setHour(%s)" % h0)
+    pruefe('Höhennebel: dicht bei Nacht, Nebel und Smog, dünn am Mittag', nebel[0] > 2.5 * nacht[0] and smog[0] > 1.5 * nacht[0] and mittag[0] < 0.5 * nacht[0] and nebel[1] < nacht[1],
+           f'Nacht {nacht}, Nebel {nebel}, Smog {smog}, Mittag {mittag}')
     # Qualitätsstufen und Bildzeit-Regelung (AAA-P0)
     pg.evaluate('NEON.autoRes=false')
     pg.evaluate('NEON.setQuality(1,false)')
