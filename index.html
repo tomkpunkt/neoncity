@@ -1100,6 +1100,7 @@ if(abs(nl.y)<0.5){float dl=(1.0-fract((vWp.y-${D.toFixed(3)})/${H.toFixed(3)}))*
 diffuseColor.rgb*=1.0-uCS*${band===3?'0.45':'0.4'}*step(0.0,dl)*(1.0-smoothstep(0.0,${band===3?'0.14':'0.1'},dl));}`:''}}   // abgestoßene, glattere Kante fängt Licht
 #include <clearcoat_normal_fragment_begin>`);
   };
+  /*AAA-FEEL*/{const ob=mat.onBeforeCompile;mat.onBeforeCompile=sh=>{ob(sh);feelPatch(sh)}}
   mat.customProgramCacheKey=()=>'pop'+(+bounce)+(+atlas)+(+wuv)+room+(+edge)+(+tile)+band;
   return mat;
 }
@@ -1247,8 +1248,8 @@ const undoS=[],redoS=[];
 function pushUndo(s){undoS.push(s||snap());if(undoS.length>100)undoS.shift();redoS.length=0;updUndo()}
 function updUndo(){$('#bUndo').disabled=!undoS.length;$('#bRedo').disabled=!redoS.length}
 function restore(json){const before=G.map(cellKey),ch=[];load(json);G.forEach((c,n)=>{if(cellKey(c)!==before[n]){BIRTH[n]=T;BLV[n]=0;ch.push(n)}});rebuild();progReset();autosave();return ch}
-function undo(){if(!undoS.length)return;redoS.push(snap());const ch=restore(undoS.pop());updUndo();sfx('down');burstCells(ch);toast(tr('Rückgängig · {n} Felder',{n:ch.length}))}
-function redo(){if(!redoS.length)return;undoS.push(snap());const ch=restore(redoS.pop());updUndo();sfx('up',3);burstCells(ch);toast(tr('Wiederholt · {n} Felder',{n:ch.length}))}
+function undo(){if(!undoS.length)return;redoS.push(snap());feelArm();const ch=restore(undoS.pop());updUndo();sfx('down');burstCells(ch);toast(tr('Rückgängig · {n} Felder',{n:ch.length}))}
+function redo(){if(!redoS.length)return;undoS.push(snap());feelArm();const ch=restore(redoS.pop());updUndo();sfx('up',3);burstCells(ch);toast(tr('Wiederholt · {n} Felder',{n:ch.length}))}
 // ============================================================ Generator
 const DNAMES=['Kanal','Neon','Hafen','Chrom','Drift','Spektrum','Dunst','Glimmer','Lotos','Kobalt'];
 function generate(seed){
@@ -1457,6 +1458,129 @@ sparks.frustumCulled=false;scene.add(sparks);
     m.fragmentShader=HFOG_GLSL+'varying vec3 vHfW;\n'+f0.replace(fa,'c=mix(fogHCol,c,exp(-hFogOD(vHfW-cameraPosition)));'+fa)})}
 function burst(x,y,z,col,n=26){for(let k=0;k<n;k++){const p=spI++%SPN,a=Math.random()*6.283,u=Math.random();spP.set([x+(Math.random()-.5)*.6,y,z+(Math.random()-.5)*.6],p*3);spV.set([Math.cos(a)*(.6+u),1.2+Math.random()*1.8,Math.sin(a)*(.6+u)],p*3);spC.set(mul(col,1.5),p*3);spL[p]=1}}
 function updSparks(dt){for(let p=0;p<SPN;p++){if(spL[p]<=0)continue;spL[p]-=dt*1.4;spV[p*3+1]-=dt*4.5;spP[p*3]+=spV[p*3]*dt;spP[p*3+1]+=spV[p*3+1]*dt;spP[p*3+2]+=spV[p*3+2]*dt;if(spL[p]<0)spL[p]=0}spG.attributes.position.needsUpdate=true;spG.attributes.aLife.needsUpdate=true;spG.attributes.aCol.needsUpdate=true}
+/*AAA-FEEL Bau-Juice: Stagger, Aufprall-Ring, Neon-Aufblitzen, Ent-Pop-Geister, Abriss-Staub und Trümmer.
+  Nur Spieleraktionen (apply, Ziehen, Undo/Redo) rufen feelArm() vor dem Neubau auf; Laden/Generieren bleibt ruhig.
+  Kosten: ein Draw-Call je laufendem Effekt (Ringe / Geister+Trümmer / Staub), sonst count=0 und kein Draw-Call. */
+const FEEL_RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FEELU={value:new THREE.Vector4(1e9,FEEL_RM?.01:.045,FEEL_RM?.6:1,0)},FEELC={value:new THREE.Color(.1,1.8,2.2)};   // x: Blitz für BIRTH ≥ x, y: Verzögerung je Etage (s), z: Blitzstärke
+function feelPatch(sh){   // hängt Etagen-Stagger und Aufblitzen in den Pop-Shader (popify)
+  sh.uniforms.uFeel=FEELU;sh.uniforms.uFeelC=FEELC;
+  const v0=sh.vertexShader;
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform vec4 uFeel;varying float vFl;').replace('vNw=normal;vScl=vec2(1.0);','vFl=0.0;vNw=normal;vScl=vec2(1.0);')
+    .replace('float pt=(uTime-aPop.w)/0.55;',`float fdl=min(max(mvPosition.y-max(aPop.y,${D.toFixed(3)}),0.0)/${H.toFixed(3)}*uFeel.y,0.5);   // Etagen von unten nach oben
+float pt=(uTime-aPop.w-fdl)/0.55;
+{float fa=uTime-aPop.w-fdl;vFl=(aPop.w>=uFeel.x&&fa>=0.0)?exp(-fa*20.0)*uFeel.z:0.0;}`);
+  if(sh.vertexShader===v0||!sh.vertexShader.includes('float fdl='))console.warn('AAA-FEEL: Pop-Shader nicht gefunden');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vFl;uniform vec3 uFeelC;').replace('#include <opaque_fragment>','outgoingLight+=vFl*(uFeelC*0.12+outgoingLight*0.5);\n#include <opaque_fragment>')}
+// Aufprall-Ringe (flach, additiv)
+const FR_N=12,frAttr=new THREE.InstancedBufferAttribute(new Float32Array(FR_N*4),4);
+const frGeo=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2);frGeo.setAttribute('aR',frAttr);
+const frMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uTime:UT,uOp:{value:FEEL_RM?.45:.9}},
+  vertexShader:`attribute vec4 aR;uniform float uTime;varying vec2 vU;varying float vT;varying vec3 vC;void main(){vU=uv*2.0-1.0;vT=(uTime-aR.x)/0.5;vC=aR.yzw;vec4 p=instanceMatrix*vec4(position,1.0);if(vT<0.0||vT>1.0)p=vec4(0.0,-99.0,0.0,1.0);gl_Position=projectionMatrix*modelViewMatrix*p;}`,
+  fragmentShader:`uniform float uOp;varying vec2 vU;varying float vT;varying vec3 vC;void main(){float r=length(vU);if(r>1.0)discard;float t=clamp(vT,0.0,1.0),k=(1.0-t)*(1.0-t);float R=0.2+0.8*(1.0-pow(1.0-t,3.0)),w=0.04+0.09*t;
+float a=exp(-pow((r-R)/w,2.0))*k+0.25*(1.0-smoothstep(0.0,R,r))*k*(1.0-t);gl_FragColor=vec4(vC,a*uOp);}`});
+const feelRing=new THREE.InstancedMesh(frGeo,frMat,FR_N);feelRing.count=0;feelRing.frustumCulled=false;feelRing.renderOrder=3;scene.add(feelRing);
+// Ent-Pop-Geister und Trümmer: ein InstancedMesh, aG0 = (Drehpunkt xyz bzw. -, Startzeit), aG1 = (Geschwindigkeit xyz, Art 0 Wand/1 Licht/2 Trümmer)
+const FG_N=640,fgA0=new THREE.InstancedBufferAttribute(new Float32Array(FG_N*4),4),fgA1=new THREE.InstancedBufferAttribute(new Float32Array(FG_N*4),4);
+const fgGeo=GEO.box.clone();fgGeo.setAttribute('aG0',fgA0);fgGeo.setAttribute('aG1',fgA1);
+const FGD={value:new THREE.Vector3(FEEL_RM?.22:.35,.9,D)};   // Dauer Geist, Dauer Trümmer, Bodenhöhe
+const fgMat=new THREE.MeshStandardMaterial({roughness:.8,metalness:.1,envMapIntensity:.4});
+fgMat.onBeforeCompile=sh=>{sh.uniforms.uTime=UT;sh.uniforms.uGD=FGD;
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aG0;attribute vec4 aG1;uniform float uTime;uniform vec3 uGD;varying float vGE;').replace('#include <project_vertex>',`vec4 mvPosition=vec4(transformed,1.0);float gt=uTime-aG0.w;vGE=0.0;
+#ifdef USE_INSTANCING
+if(aG1.w<1.5){float t=gt/uGD.x;mvPosition=instanceMatrix*mvPosition;vec3 rel=mvPosition.xyz-aG0.xyz;   // umgekehrte Feder: kurz anheben, dann zusammensacken
+float tc=clamp(t,0.0,1.0),fy=tc<0.2?1.0+0.05*sin(tc*15.708):pow(1.0-(tc-0.2)/0.8,1.7),fx=(1.0+0.14*sin(tc*3.1416))*(1.0-0.3*tc);
+rel.y*=fy;rel.xz*=fx;mvPosition.xyz=aG0.xyz+rel;vGE=aG1.w>0.5?0.9*(1.0-tc):0.08+0.5*exp(-tc*8.0);
+if(t<0.0||t>1.0)mvPosition=vec4(0.0,-99.0,0.0,1.0);}
+else{float t=gt,g=9.0;vec3 v=aG1.xyz,c=instanceMatrix[3].xyz;float s1=sin(t*9.0+c.x*5.0),c1=cos(t*9.0+c.x*5.0),s2=sin(t*7.0+c.z*3.0),c2=cos(t*7.0+c.z*3.0);
+vec3 p=transformed;p.xy=mat2(c1,-s1,s1,c1)*p.xy;p.yz=mat2(c2,-s2,s2,c2)*p.yz;vec3 lp=mat3(instanceMatrix)*p*(1.0-smoothstep(0.6,1.0,t/uGD.y));
+float th=(v.y+sqrt(v.y*v.y+2.0*g*max(c.y-uGD.z,0.0)))/g,tt=max(t-th,0.0),t1=min(t,th);   // ballistisch, ein gedämpfter Aufsprung am Boden
+float y=t<th?c.y+v.y*t-0.5*g*t*t:uGD.z+max(0.0,(g*th-v.y)*0.35*tt-0.5*g*tt*tt);
+mvPosition.xyz=vec3(c.x+v.x*(t1+tt*0.35),y,c.z+v.z*(t1+tt*0.35))+lp;vGE=0.12+0.6*exp(-t*5.0);
+if(t<0.0||t>uGD.y)mvPosition=vec4(0.0,-99.0,0.0,1.0);}
+#endif
+mvPosition=modelViewMatrix*mvPosition;gl_Position=projectionMatrix*mvPosition;`);
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vGE;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vGE;')};
+fgMat.customProgramCacheKey=()=>'feelGhost';
+const feelGhost=new THREE.InstancedMesh(fgGeo,fgMat,FG_N);feelGhost.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(FG_N*3),3);feelGhost.count=0;feelGhost.frustumCulled=false;scene.add(feelGhost);
+// Abriss-Staub: Punktwolke nach Art des Dampf-Shaders, größer, kürzer, gefärbt
+const FD_N=96,fdP=new Float32Array(FD_N*3),fdD=new Float32Array(FD_N*4);for(let k=0;k<FD_N;k++)fdD[k*4]=-99;
+const fdGeo=new THREE.BufferGeometry();fdGeo.setAttribute('position',new THREE.BufferAttribute(fdP,3));fdGeo.setAttribute('aD',new THREE.BufferAttribute(fdD,4));fdGeo.setDrawRange(0,0);
+const fdMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:UT,uScale:US,uDur:{value:.7},uOp:{value:FEEL_RM?.2:.4},uCol:{value:new THREE.Color(.55,.5,.58)}},
+  vertexShader:`attribute vec4 aD;uniform float uTime,uScale,uDur;varying float vA;void main(){float t=(uTime-aD.x)/uDur,tc=clamp(t,0.0,1.0),e=1.0-(1.0-tc)*(1.0-tc);vec3 p=position;
+p.x+=cos(aD.w)*e*0.6;p.z+=sin(aD.w)*e*0.6;p.y+=e*(0.25+0.2*aD.y)-tc*tc*0.1;vA=(t<0.0||t>1.0)?0.0:smoothstep(0.0,0.08,t)*(1.0-t);
+vec4 mv=modelViewMatrix*vec4(p,1.0);gl_PointSize=vA>0.0?aD.z*(0.7+1.3*e)*uScale/-mv.z:0.0;gl_Position=projectionMatrix*mv;}`,
+  fragmentShader:`uniform vec3 uCol;uniform float uOp;varying float vA;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(uCol,smoothstep(.5,.05,d)*vA*uOp);}`});
+const feelDust=new THREE.Points(fdGeo,fdMat);feelDust.frustumCulled=false;feelDust.renderOrder=2;scene.add(feelDust);
+const FEEL={arm:null,ringEnd:-1,ghostEnd:-1,dustEnd:-1,flashEnd:-1,ri:0,di:0,last:null,on:true};
+let FEEL_KIND=null;
+function feelKind(b){if(!FEEL_KIND){FEEL_KIND=new Map();for(const k in B){let m=-1,pl=false;
+    if(/^(body|q|f)\d+$/.test(k)||k==='dark'||k==='conc'||k==='glass'||k==='cyl')m=0;else if(k==='glow')m=1;else if(/^win\d$/.test(k)||k==='shop'){m=1;pl=true}
+    if(m>=0)FEEL_KIND.set(B[k],{m,pl,pri:/^(body|q|f)\d/.test(k)?0:1})}}
+  return FEEL_KIND.get(b)||null}
+// Stagger: Felder einer Aktion poppen als Welle vom Startfeld aus
+function feelStagger(cells,now,org){if(!FEEL.on||!cells||cells.length<2)return;const o=org!=null?org:cells[0],oi=o%N,oj=(o/N)|0,dl=FEEL_RM?.008:.025;
+  for(const n of cells)BIRTH[n]=now+Math.min(Math.hypot(n%N-oi,((n/N)|0)-oj)*dl,.3)}
+// vor dem Neubau: alte Etagen-Masken merken; der Bucket.reset-Haken kopiert die alten Instanzen der Felder, die Etagen verlieren
+function feelArm(src){if(!FEEL.on)return;FEEL.arm={pm:Int32Array.from(src||G,c=>c?c.m:0),t:T,lost:null,grab:new Map()}}
+function feelGrab(b){const a=FEEL.arm;if(a.grab.has(b))return;const kd=feelKind(b);a.grab.set(b,null);if(!kd)return;
+  if(!a.lost){a.lost=new Uint8Array(N*N);a.nl=0;for(let n=0;n<N*N;n++)if(a.pm[n]&~(G[n]?G[n].m:0)){a.lost[n]=1;a.nl++}}
+  if(!a.nl)return;const out=[];
+  for(let k=0;k<b.n;k++){const i=Math.round(b.P[k*4]+N/2-.5),j=Math.round(b.P[k*4+2]+N/2-.5);if(!inb(i,j)||!a.lost[ix(i,j)])continue;
+    out.push({ci:ix(i,j),M:b.M.slice(k*16,k*16+16),c:[b.C[k*3],b.C[k*3+1],b.C[k*3+2]]})}
+  if(out.length)a.grab.set(b,{kd,out})}
+{const _feelReset=Bucket.prototype.reset;Bucket.prototype.reset=function(){if(FEEL.arm&&this.n)feelGrab(this);_feelReset.call(this)}}
+const feelKey=M=>[M[0],M[2],M[8],M[10],M[12],M[14]].map(v=>Math.round(v*500)).join(',');
+// nach dem Neubau (nächstes Bild): Geister = alte Teile, die nicht mehr da sind (senkrecht um das Weiterbestehende gekürzt)
+function feelResolve(){const a=FEEL.arm;FEEL.arm=null;const now=T,q=typeof Q==='number'?Q:1;
+  const gained=[];for(let n=0;n<N*N;n++){const g=(G[n]?G[n].m:0)&~a.pm[n];if(g)gained.push([n,31-Math.clz32(g&-g)])}
+  if(gained.length){FEELU.value.x=a.t-1e-4;FEEL.flashEnd=now+1.3;feelRings(gained)}else FEELU.value.x=1e9;
+  if(!a.lost||!a.nl)return;
+  const gh=[],cellMin=new Map(),cap=q===0?220:q===1?420:FG_N-12;
+  const ents=[...a.grab.entries()].filter(e=>e[1]).sort((x,y)=>x[1].kd.pri-y[1].kd.pri);
+  for(const[b,{kd,out}]of ents){const cov=new Map();
+    for(let k=0;k<b.n;k++){const i=Math.round(b.P[k*4]+N/2-.5),j=Math.round(b.P[k*4+2]+N/2-.5);if(!inb(i,j)||!a.lost[ix(i,j)])continue;
+      const M=b.M.subarray(k*16,k*16+16),key=feelKey(M);if(!cov.has(key))cov.set(key,[]);cov.get(key).push([M[13]-M[5]/2,M[13]+M[5]/2])}
+    for(const o of out){const M=o.M,y0=M[13]-M[5]/2,y1=M[13]+M[5]/2;let segs=[[y0,y1]];
+      const cv=M[1]===0?cov.get(feelKey(M)):null;   // schräge Teile (addR) nur ganz oder gar nicht
+      if(M[1]!==0){const all=cov.get(feelKey(M));if(all&&all.some(s=>Math.abs(s[0]-y0)<2e-3&&Math.abs(s[1]-y1)<2e-3))segs=[]}
+      else if(cv)for(const[c0,c1]of cv){const nx=[];for(const[s0,s1]of segs){if(c1<=s0+1e-3||c0>=s1-1e-3){nx.push([s0,s1]);continue}if(c0>s0+1e-3)nx.push([s0,c0]);if(c1<s1-1e-3)nx.push([c1,s1])}segs=nx}
+      for(const[s0,s1]of segs){if(s1-s0<.01||gh.length>=cap)continue;const m=M.slice();m[13]=(s0+s1)/2;if(M[1]===0)m[5]=s1-s0;
+        if(kd.pl){const l=Math.hypot(m[8],m[10])||1;m[8]*=.015/l;m[10]*=.015/l}
+        gh.push({ci:o.ci,m,c:o.c,mode:kd.m});cellMin.set(o.ci,Math.min(cellMin.get(o.ci)??1e9,s0))}}}
+  const base=feelGhost.count&&now<FEEL.ghostEnd?feelGhost.count:0;let n=base;if(base+gh.length>FG_N-12)n=0;   // laufende Geister weiterführen, sonst neu anfangen
+  const lit=[];
+  for(const g of gh){if(n>=FG_N-12)break;feelGhost.instanceMatrix.array.set(g.m,n*16);const col=g.mode?g.c.map(v=>Math.min(v,2.5)*.7):g.c.map(v=>v*.62);feelGhost.instanceColor.array.set(col,n*3);
+    fgA0.array.set([wx(g.ci%N),cellMin.get(g.ci),wz((g.ci/N)|0),now],n*4);fgA1.array.set([0,0,0,g.mode],n*4);if(!g.mode)lit.push(g);n++}
+  // Trümmer: 6–12 Kisten mit ballistischer Bahn
+  const lostCells=[];for(let c=0;c<N*N;c++)if(a.lost[c])lostCells.push(c);
+  const nd=FEEL_RM?0:q===0?6:q===1?10:12;
+  for(let k=0;k<nd&&n<FG_N;k++){const ci=lostCells[(Math.random()*lostCells.length)|0],lb=a.pm[ci]&~G[ci].m,lv=31-Math.clz32(lb&-lb),top=topOf(a.pm[ci]);
+    const y=D+(lv+Math.random()*Math.max(1,top-lv))*H,an=Math.random()*6.283,sp=.8+Math.random()*1.6,s=.05+Math.random()*.07,src=lit.length?lit[(Math.random()*lit.length)|0].c:[.6,.6,.65];
+    setM(feelGhost.instanceMatrix.array,n*16,wx(ci%N)+(Math.random()-.5)*.8,y,wz((ci/N)|0)+(Math.random()-.5)*.8,s,s*(.6+Math.random()*.8),s,0);
+    feelGhost.instanceColor.array.set(src.map(v=>v*.55),n*3);fgA0.array.set([0,0,0,now],n*4);fgA1.array.set([Math.cos(an)*sp,1.2+Math.random()*2,Math.sin(an)*sp,2],n*4);n++}
+  if(n>base){feelGhost.count=n;feelGhost.instanceMatrix.needsUpdate=true;feelGhost.instanceColor.needsUpdate=true;fgA0.needsUpdate=true;fgA1.needsUpdate=true;
+    FEEL.ghostEnd=now+Math.max(FGD.value.x,nd?FGD.value.y:0)+.02}
+  // Staub: je Feld ein paar große, kurze Wolkenpunkte in der Farbe des Dunsts
+  fdMat.uniforms.uCol.value.copy(steamMat.uniforms.uCol.value).lerp(new THREE.Color(.62,.58,.62),.5);
+  const per=q===0?6:q===1?9:12;let dn=0;
+  for(const ci of lostCells.slice(0,8)){const lb=a.pm[ci]&~G[ci].m,lv=31-Math.clz32(lb&-lb),top=topOf(a.pm[ci]);
+    for(let k=0;k<per;k++){const p=FEEL.di++%FD_N;fdP.set([wx(ci%N)+(Math.random()-.5)*.7,D+(lv+Math.random()*Math.max(1,top-lv)*.6)*H,wz((ci/N)|0)+(Math.random()-.5)*.7],p*3);
+      fdD.set([now+Math.random()*.08,Math.random(),.25+Math.random()*.3,Math.random()*6.283],p*4);dn++}}
+  if(dn){fdGeo.attributes.position.needsUpdate=true;fdGeo.attributes.aD.needsUpdate=true;fdGeo.setDrawRange(0,FD_N);FEEL.dustEnd=now+.7+.1}
+  FEEL.last={t:now,ghosts:gh.length,debris:nd,dust:dn,cells:lostCells.length}}
+function feelRings(gained){const now=T,c=TCOL[state.tool]||TCOL.build;FEELC.value.setRGB(c[0],c[1],c[2]);
+  const put=(x,y,z,s,t0)=>{const k=FEEL.ri++%FR_N;setM(feelRing.instanceMatrix.array,k*16,x,y,z,s,1,s,0);frAttr.array.set([t0,c[0]*.6,c[1]*.6,c[2]*.6],k*4);feelRing.count=Math.max(feelRing.count,k+1);FEEL.ringEnd=Math.max(FEEL.ringEnd,t0+.52)};
+  if(gained.length<=4)for(const[n,lv]of gained)put(wx(n%N),D+lv*H+.015,wz((n/N)|0),2.3,Math.max(now,BIRTH[n]));
+  else{let i0=N,i1=0,j0=N,j1=0,lv=MAXH;for(const[n,l]of gained){const i=n%N,j=(n/N)|0;i0=Math.min(i0,i);i1=Math.max(i1,i);j0=Math.min(j0,j);j1=Math.max(j1,j);lv=Math.min(lv,l)}
+    put((wx(i0)+wx(i1))/2,D+lv*H+.015,(wz(j0)+wz(j1))/2,(Math.max(i1-i0,j1-j0)+1)*1.5,now)}
+  feelRing.instanceMatrix.needsUpdate=true;frAttr.needsUpdate=true}
+function feelTick(){if(FEEL.arm)feelResolve();const now=T;
+  if(feelRing.count&&now>FEEL.ringEnd)feelRing.count=0;
+  if(feelGhost.count&&now>FEEL.ghostEnd)feelGhost.count=0;
+  if(fdGeo.drawRange.count&&now>FEEL.dustEnd)fdGeo.setDrawRange(0,0);
+  if(FEEL.flashEnd>0&&now>FEEL.flashEnd){FEELU.value.x=1e9;FEEL.flashEnd=-1}}
+/*AAA-FEEL Ende*/
 // ============================================================ Bau-Logik: aus dem Raster werden Bauteile
 const AUX={holos:[],steam:[],flies:[],cables:[],lights:[]};
 const STATS={floors:0,tallest:0};
@@ -2584,7 +2708,7 @@ function rectPlan(g){const r={i0:Math.min(g.i0,g.i1),i1:Math.max(g.i0,g.i1),j0:M
   else if(t==='paint'){y1=D+mh*H;const nc=state.color>=0?state.color:pickC(),ns=state.style>=0?state.style:null;run=()=>cells.forEach(([i,j,ci])=>{const c=G[ci];if(c.m){c.c=nc;if(ns!==null)c.s=ns}})}
   else if(t==='corner'){y1=D+mh*H;run=()=>cells.forEach(([i,j,ci])=>{const c=G[ci];if(c.m)c.cn=[0,1,2,3].map(()=>state.corner)})}
   else return null;
-  return{cells:cells.map(a=>a[2]),run,box:{x:(wx(r.i0)+wx(r.i1))/2,z:(wz(r.j0)+wz(r.j1))/2,y:(y0+y1)/2,sx:r.i1-r.i0+1.02,sy:y1-y0,sz:r.j1-r.j0+1.02},col:TCOL[t],w:r.i1-r.i0+1,h:r.j1-r.j0+1,snd:t==='erase'?'down':'up',lv:Lb,pop:t==='build'||t==='erase'?Lb:0}}
+  return{cells:cells.map(a=>a[2]),run,box:{x:(wx(r.i0)+wx(r.i1))/2,z:(wz(r.j0)+wz(r.j1))/2,y:(y0+y1)/2,sx:r.i1-r.i0+1.02,sy:y1-y0,sz:r.j1-r.j0+1.02},col:TCOL[t],w:r.i1-r.i0+1,h:r.j1-r.j0+1,snd:t==='erase'?'down':'up',lv:Lb,pop:t==='build'||t==='erase'?Lb:0,org:ix(g.i0,g.j0)}}
 // ============================================================ Magnetbahn-Züge
 const trainG=new THREE.Group();scene.add(trainG);const trains=[],trainPool=[];
 const TCAR=.7,TGAP=.74,TH=.46;   // Wagenlänge, Wagenabstand, Wagenhöhe (Maßstab 1 Feld = 5 m)
@@ -2669,7 +2793,7 @@ const lbl=$('#lbl');
 function label(t,x,y){if(!t){lbl.style.display='none';return}lbl.textContent=t;lbl.style.display='block';lbl.style.left=x+'px';lbl.style.top=y+'px'}
 const ptrs=new Map();let gest=null,lpT=0,hoverXY=null,hoverReq=0,lastPtr='mouse';
 let lastAt=null;   // Ort der letzten Bauaktion, dort sprühen die Belohnungsfunken
-function apply(pl){const pre=G.map(cloneCell),s0=snap();pl.run();const why=guardWhy(pre);if(why){G=pre;refuse(why);return false}pushUndo(s0);lastAt=pl.box?{x:pl.box.x,y:pl.box.y+pl.box.sy/2,z:pl.box.z}:pl.cells&&pl.cells.length?{x:wx(pl.cells[0]%N),y:D+topOf(G[pl.cells[0]].m)*H,z:wz((pl.cells[0]/N)|0)}:lastAt;const now=T;(pl.cells||[]).forEach(n=>{BIRTH[n]=now;BLV[n]=pl.pop||0});rebuild();autosave();
+function apply(pl){const pre=G.map(cloneCell),s0=snap();pl.run();const why=guardWhy(pre);if(why){G=pre;refuse(why);return false}pushUndo(s0);lastAt=pl.box?{x:pl.box.x,y:pl.box.y+pl.box.sy/2,z:pl.box.z}:pl.cells&&pl.cells.length?{x:wx(pl.cells[0]%N),y:D+topOf(G[pl.cells[0]].m)*H,z:wz((pl.cells[0]/N)|0)}:lastAt;const now=T;(pl.cells||[]).forEach(n=>{BIRTH[n]=now;BLV[n]=pl.pop||0});feelStagger(pl.cells,now,pl.org);feelArm(pre);rebuild();autosave();
   const b=pl.box;if(b)burst(b.x,b.y+b.sy/2,b.z,pl.col,pl.snd==='down'?14:24);else burstCells(pl.cells);sfx(pl.snd,pl.lv);if(pl.snd==='down')glitch(.5);hintStep();return true}
 function doAction(x,y,erase){const pl=makePlan(pick(x,y),erase?'erase':state.tool);if(!pl){sfx('nope');return}if(pl.refuse){refuse(pl.refuse);return}apply(pl);if(lastPtr==='mouse')hover(x,y)}
 function hover(x,y){if(gest)return;const hit=pick(x,y);if(state.tool==='shape'){ghost.visible=false;const r=regionOf(hit);showRegion(r);if(!r&&hit&&hit.ground&&isPk(G[ix(hit.i,hit.j)]))showGhost(makePlan(hit,'shape'));return}
@@ -2767,10 +2891,11 @@ function pullMove(e){const g=gest,p=g.hit.p;let a=project(p.x,p.y,p.z),b;
   label(g.face==='top'?(delta>=0?tr('↑ {count} Etagen',{count:delta}):tr('↓ {count} Etagen',{count:-delta})):g.face==='bottom'?(delta>=0?tr('↓ {count} Etagen nach unten',{count:delta}):tr('↑ {count} Etagen weg',{count:-delta})):(delta>=0?tr('→ {count} Felder raus',{count:delta}):tr('← {count} Felder rein',{count:-delta})),e.clientX,e.clientY);
   if(delta===g.delta)return;
   if(!g.baseSnap){g.baseSnap=snap();g.baseG=G.map(c=>({...c,sg:c.sg.slice(),cn:c.cn?c.cn.slice():undefined}))}
+  /*AAA-FEEL*/feelArm();
   G=g.baseG.map(c=>({...c,sg:c.sg.slice(),cn:c.cn?c.cn.slice():undefined}));
   const changed=pullApply(g,delta),why=guardWhy(g.baseG);if(why){G=g.baseG.map(cloneCell);g.delta=0;g.changed=[];label(tr(why),e.clientX,e.clientY);showArea(1.5);rebuild();showRegion(curRegion(g));return}
   const now=T,lv=g.face==='top'?Math.max(0,g.k+Math.min(0,delta)+1):g.face==='bottom'?Math.max(0,g.k-delta):g.one?g.k:Math.max(0,(segOf(G[g.cells[0]].m,g.k)||[0])[0]);
-  changed.forEach(n=>{BIRTH[n]=now;BLV[n]=lv});g.changed=changed;g.delta=delta;ghost.visible=false;rebuild();showRegion(curRegion(g));sfx(delta>0?'up':'down',Math.abs(delta)+2)}
+  changed.forEach(n=>{BIRTH[n]=now;BLV[n]=lv});feelStagger(changed,now,ix(g.hit.i,g.hit.j));g.changed=changed;g.delta=delta;ghost.visible=false;rebuild();showRegion(curRegion(g));sfx(delta>0?'up':'down',Math.abs(delta)+2)}
 function parkMove(e){const g=gest,p=g.hit.p,a=project(p.x,p.y,p.z),b=project(p.x,p.y+H,p.z),vx=b[0]-a[0],vy=b[1]-a[1],l2=Math.max(400,vx*vx+vy*vy);
   const want=g.lv0+Math.round(((e.clientX-g.x)*vx+(e.clientY-g.y)*vy)/l2),lv=clampI(want,0,Math.max(g.lv0,parkMax())),c=G[g.ci];
   label(tr('{name} · Ebene {level}',{name:tr(PKN[lv]),level:lv})+(pkFit({...c,pk:lv})<lv?tr(' (zu wenig Platz)'):'')+(want>lv&&lv<PKMAX?tr(' · mehr schaltet „Grüne Lunge“ frei'):''),e.clientX,e.clientY);if(lv===g.lv)return;
@@ -3036,6 +3161,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;UT.val
   if(hl.count)hlMat.opacity=.3+.12*Math.sin(T*5);
   if(areaLine.visible){areaFlash=Math.max(0,areaFlash-dt);areaMat.opacity=.22+.08*Math.sin(T*2)+Math.min(1,areaFlash)*.6*(.6+.4*Math.sin(T*14))}
   updCars(dt);updGCars(dt);updPeds(dt);updSparks(dt);updTrains(dt);
+  /*AAA-FEEL*/feelTick();
   if(updWeather(dt)||atmoDirty){atmoDirty=false;computeAP();applyAP()}
   /*AAA-MAT*/ matUpd(dt);
   matBlink.color.setScalar(Math.sin(T*2.6)>.55?1:.08);matSign.color.setScalar(.93+.07*Math.sin(T*1.7)*(Math.random()<.02?-6:1));
@@ -3060,6 +3186,7 @@ window.NEON={renderer,   // renderer: für tests/metriken.py (Draw-Calls, Dreiec
 /*AAA-LICHT*/ Object.defineProperties(window.NEON,{licht:{value:LICHT},lichtBake:{value:lichtBake}});
 /*AAA-FOG*/ Object.defineProperties(window.NEON,{FOGH:{value:FOGH},FOGHC:{value:FOGHC}});   // Höhennebel-Parameter (A, 1/Skalenhöhe, h0, Exp²) und Farbe – für tests/pruefung.py
 /*AAA-AA*/ window.NEON.aa=AA;
+/*AAA-FEEL*/ Object.defineProperty(window.NEON,'feel',{value:{S:FEEL,U:FEELU,ring:feelRing,ghost:feelGhost,dust:feelDust,get active(){return feelRing.count>0||feelGhost.count>0||fdGeo.drawRange.count>0},get last(){return FEEL.last},get T(){return T}}});
 }
 </script>
 <script>setTimeout(function(){var l=document.getElementById('load');if(l&&!window.NEON){document.getElementById('loadP').textContent=tr('three.js konnte nicht geladen werden. Prüfe die Verbindung und lade die Seite neu.');}},15000);</script>
