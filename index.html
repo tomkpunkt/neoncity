@@ -874,6 +874,65 @@ vec3 jc=vec3(.055,.055,.062)*(.5+.9*uDay)*(jside>.5?.75:(uwr.y>1.?.45:1.15))*(1.
 diffuseColor.rgb=mix(diffuseColor.rgb,jc,jm);}}`;
 const CSU={value:.5},glassHorizon={value:new THREE.Color()},glassSky={value:new THREE.Color()},DAYU={value:0},SNOWU={value:0},WETU={value:0};   // WETU: Nässe bei Regen (0–1); CSU: Kontaktschatten unter Simsen (Q0 voll, Q1 halb – dort hilft GTAO)
 const BOUNCE={a:{value:new THREE.Color()},b:{value:new THREE.Color()},s:{value:.5}};
+/*AAA-LICHT*/ // ===== Neon-Lichtkarte (P1): alle Leuchtquellen werden nach jedem Neubau von oben als farbige Kleckse in eine Welt-Textur
+// gesplattet und weichgezeichnet (Many-Light über eine Textur). popify liest sie über vWp.xz: Boden, Wände und Dächer nehmen die
+// Farbe naher Schilder, Fenster und Laternen an (Color Bleeding). Kosten nur beim Neubau (CPU, wenige ms), im Bild eine Texturabfrage.
+// Kanäle: rgb = Lichtfarbe (linear, HDR), a = mittlere Höhe der Quellen (für die Abschwächung nach oben/unten).
+// Tageszeit: Stärke hängt am Bounce-Stützpunkt (uBS: Nacht 0,8 → Tag 0,14), d. h. Tag/Nacht/Wetter ändern nur Uniforms, kein Neubau.
+const LM_N=128,LM_E=24;   // Texel je Seite, Kantenlänge in Welt-Einheiten (Feld ±10 plus Rand); 1 Feld ≈ 5,3 Texel (Licht ist niederfrequent)
+function lichtTex(){const t=new THREE.DataTexture(new Uint16Array(LM_N*LM_N*4),LM_N,LM_N,THREE.RGBAFormat,THREE.HalfFloatType);   // Half-Float: in WebGL2 immer linear filterbar (auch Handy)
+  t.magFilter=t.minFilter=THREE.LinearFilter;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;t.generateMipmaps=false;t.needsUpdate=true;return t}
+const LICHT={lm:{value:lichtTex()},on:{value:0},gain:12,bakes:0,ms:0,L:null,src:0};
+// Leucht-Eimer, Gewicht (Helligkeit je Fläche), 1 = flach an der Fassade (Klecks vor die Fassade rücken); Blinker zählen gemittelt, Spiegel-Decals (refl) gar nicht
+const LICHT_SRC=[['win',.15,1],['winR',.15],['winC',.15],['shop',1,1],['glow',1],['gsph',1.3],['tree',.5],['strutG',.8],['ring',.8],['arch',.8],['sign',1.4],['ad',.7,1],['adP',.7,1],['blink',.25]];
+// Segmentweise Kastenfilter-Unschärfe (gleitende Summe, O(n) unabhängig vom Radius) über ch Kanäle, it Durchgänge je Richtung.
+// bar (optional, Uint8 je Texel): Licht fließt nur zwischen Texeln derselben Klasse (gegen Light Leaking durch Wände).
+function lichtBlur(A,ch,r,it,bar){const n=LM_N,P=new Float64Array((n+1)*ch),T=new Float32Array(n*ch),k=1/(2*r+1);
+  for(let pass=0;pass<it*2;pass++){const hor=pass%2===0,st=hor?1:n;
+    for(let l=0;l<n;l++){const b0=hor?l*n:l;
+      for(let s=0;s<n;){const cl=bar?bar[b0+s*st]:0;let e=s;if(bar)while(e+1<n&&bar[b0+(e+1)*st]===cl)e++;else e=n-1;
+        for(let c=0;c<ch;c++)P[s*ch+c]=0;   // Präfixsummen ab Segmentanfang: P[i+1] = Summe s..i
+        for(let i=s;i<=e;i++){const o=(b0+i*st)*ch,pi=i*ch;for(let c=0;c<ch;c++)P[pi+ch+c]=P[pi+c]+A[o+c]}
+        for(let i=s;i<=e;i++){const a=(i-r>s?i-r:s)*ch,b=((i+r<e?i+r:e)+1)*ch,ti=i*ch;for(let c=0;c<ch;c++)T[ti+c]=(P[b+c]-P[a+c])*k}
+        for(let i=s;i<=e;i++){const o=(b0+i*st)*ch,ti=i*ch;for(let c=0;c<ch;c++)A[o+c]=T[ti+c]}
+        s=e+1}}}
+  return A}
+function lichtUpload(tex,A,ch,map){const d=tex.image.data,h=THREE.DataUtils.toHalfFloat;for(let i=0,n=LM_N*LM_N;i<n;i++){const v=map(A,i*ch);for(let c=0;c<4;c++)d[i*4+c]=h(v[c])}tex.needsUpdate=true}
+const _lbb=new Map();   // Bounding-Box je Grundgeometrie
+function lichtEach(b,fn){if(!b||!b.n)return;let bb=_lbb.get(b.base);if(!bb){b.base.computeBoundingBox();const q=b.base.boundingBox;bb=[(q.min.x+q.max.x)/2,(q.min.y+q.max.y)/2,(q.min.z+q.max.z)/2,(q.max.x-q.min.x)/2,(q.max.y-q.min.y)/2,(q.max.z-q.min.z)/2];_lbb.set(b.base,bb)}
+  const M=b.M,[cx,cy,cz,hx,hy,hz]=bb;   // Welt-AABB je Instanz: Mitte = M·c, Halbachsen = |M|·h
+  for(let n=0;n<b.n;n++){const o=n*16,x=M[o]*cx+M[o+4]*cy+M[o+8]*cz+M[o+12],y=M[o+1]*cx+M[o+5]*cy+M[o+9]*cz+M[o+13],z=M[o+2]*cx+M[o+6]*cy+M[o+10]*cz+M[o+14];
+    const ex=Math.abs(M[o])*hx+Math.abs(M[o+4])*hy+Math.abs(M[o+8])*hz,ey=Math.abs(M[o+1])*hx+Math.abs(M[o+5])*hy+Math.abs(M[o+9])*hz,ez=Math.abs(M[o+2])*hx+Math.abs(M[o+6])*hy+Math.abs(M[o+10])*hz;
+    fn(n,x,y,z,ex,ey,ez,M,o)}}
+function lichtBake(extra){const t0=performance.now(),n=LM_N,s=n/LM_E,h0=LM_E/2,CH=5,L=new Float32Array(n*n*CH);let cnt=0;   // Kanäle: r,g,b, Σw·lum·y, Σw·lum
+  const splat=(x,y,z,r,g,bl,w)=>{const fx=(x+h0)*s-.5,fz=(z+h0)*s-.5,i0=Math.floor(fx),j0=Math.floor(fz),ax=fx-i0,az=fz-j0,lum=(r+g+bl)/3*w;if(!(lum>0))return;cnt++;
+    for(const[i,j,f]of[[i0,j0,(1-ax)*(1-az)],[i0+1,j0,ax*(1-az)],[i0,j0+1,(1-ax)*az],[i0+1,j0+1,ax*az]]){if(i<0||j<0||i>=n||j>=n||!f)continue;const o=(j*n+i)*CH,q=w*f;
+      L[o]+=r*q;L[o+1]+=g*q;L[o+2]+=bl*q;L[o+3]+=lum*f*y;L[o+4]+=lum*f}};
+  for(const[pre,wt,push]of LICHT_SRC)for(const k of B[pre]?[pre]:[0,1,2,3].map(q=>pre+q)){const b=B[k];if(!b)continue;const pl=b.base===GEO.plane;
+    lichtEach(b,(i,x,y,z,ex,ey,ez,M,o)=>{const C=b.C,a=Math.min(1,pl?Math.hypot(M[o],M[o+2])*M[o+5]:4*(ex*ey+ey*ez+ex*ez)),w=wt*a;
+      if(push){const nx=M[o+8],nz=M[o+10],nl=Math.hypot(nx,nz)||1;x+=nx/nl*.22;z+=nz/nl*.22}   // Flächen an Fassaden: Klecks vor die Fassade, auf die Straße
+      splat(x,y,z,C[i*3],C[i*3+1],C[i*3+2],w)})}
+  if(extra)for(const e of extra)splat(...e);
+  const bar=LICHT.bar?LICHT.bar():null;
+  const W=lichtBlur(Float32Array.from(L),CH,9,2,bar);lichtBlur(L,CH,4,3,bar);   // eng (≈0,8 Felder) plus weiter Hof (≈2 Felder)
+  for(let i=0;i<L.length;i++)L[i]+=.35*W[i];
+  const g=LICHT.gain*s*s*.05;   // Normierung: Summe je Fläche statt je Texel (unabhängig von LM_N)
+  lichtUpload(LICHT.lm.value,L,CH,(A,o)=>[A[o]*g,A[o+1]*g,A[o+2]*g,A[o+4]>1e-6?A[o+3]/A[o+4]:0]);
+  LICHT.L=L;LICHT.src=cnt;LICHT.on.value=1;LICHT.bakes++;LICHT.ms=performance.now()-t0}
+// Lichtkarte am Ort (x,z) nach der Normierung, für Tests: [r,g,b,Höhe]
+LICHT.at=(x,z)=>{const n=LM_N,i=Math.max(0,Math.min(n-1,Math.round((x+LM_E/2)*n/LM_E-.5))),j=Math.max(0,Math.min(n-1,Math.round((z+LM_E/2)*n/LM_E-.5))),o=(j*n+i)*5,L=LICHT.L,g=LICHT.gain*(n/LM_E)**2*.05;return L?[L[o]*g,L[o+1]*g,L[o+2]*g,L[o+4]>1e-6?L[o+3]/L[o+4]:0]:null};
+// Shader-Teil (aus popify für bounce/wuv-Materialien): Lichtkarte als Emission, Sinus-Bounce wird abgeschwächt, solange die Karte da ist.
+// Wände lesen die Karte 0,35 vor sich (Normale), so nehmen sie das Licht ihrer Straßenseite an; nach oben klingt es ab, nach unten kaum.
+const LICHT_SIN='totalEmissiveRadiance+=mix(uBA,uBB,bm)*bh*uBS*diffuseColor.rgb;}';
+function lichtPatch(sh){Object.assign(sh.uniforms,{uLM:LICHT.lm,uLMon:LICHT.on});
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uLM;uniform float uLMon;');
+  if(!sh.fragmentShader.includes(LICHT_SIN)){console.warn('AAA-LICHT: Bounce-Zeile nicht gefunden');return}
+  sh.fragmentShader=sh.fragmentShader.replace(LICHT_SIN,`totalEmissiveRadiance+=mix(uBA,uBB,bm)*bh*uBS*diffuseColor.rgb*(1.0-0.55*uLMon);}
+{vec3 lnw=normalize(vNw);vec4 lm=texture2D(uLM,(vWp.xz+lnw.xz*0.35)/${LM_E.toFixed(1)}+0.5);lm.rgb=max(mix(vec3(dot(lm.rgb,vec3(0.333))),lm.rgb,1.35),0.0);   // etwas satter: Mischlicht vieler Quellen wird sonst grau
+float ldh=vWp.y-lm.a,latt=exp(-max(ldh,0.0)*0.55)*exp(-max(-ldh,0.0)*0.1);
+float lnf=0.8+0.2*max(lnw.y,0.0)+0.4*max(-lnw.y,0.0)*step(0.0,ldh);
+totalEmissiveRadiance+=lm.rgb*(latt*lnf*uBS*1.25*uLMon)*diffuseColor.rgb;}`)}
+/*AAA-LICHT Ende*/
 function popify(mat,{bounce=false,atlas=false,wuv=false,room=0,edge=false,tile=false,band=0}={}){
   if(tile&&(wuv||room)||edge&&!wuv)throw Error('popify: tile verträgt kein wuv/room, edge braucht wuv');
   mat.onBeforeCompile=sh=>{
@@ -923,6 +982,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.8,0.84,0.92),up*clamp(uSnow*1.25-sn
 diffuseColor.rgb*=mix(0.5,1.0,smoothstep(0.05,1.1,vWp.y));
 totalEmissiveRadiance+=mix(uBA,uBB,bm)*bh*uBS*diffuseColor.rgb;}`);
     }
+    /*AAA-LICHT*/ if(bounce||wuv)lichtPatch(sh);
     // tile setzt bounce voraus (vWp) und darf nicht mit wuv/room kombiniert werden (vScl doppelt)
     if(tile)sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vScl;').replace('#include <clearcoat_normal_fragment_begin>',`{vec3 gn=normalize(cross(dFdx(vWp),dFdy(vWp)));gn*=sign(gn.y);   // Ziegeldach: Rinnen hangabwärts, Reihen mit Überstand (nur Normale)
 vec3 th=normalize(vec3(-gn.z,0.0,gn.x)+1e-5),td=normalize(cross(th,gn));td*=-sign(td.y+1e-6);
@@ -2559,6 +2619,7 @@ function stats(){
   $('#dist').textContent=districtLabel()
 }
 function rebuild(){streetMarks.clear();buildAll();buildStreetGraph();rebuildAux();rebuildTrains();updLanes();rebuildPeds();rebuildGCars();stats()}
+/*AAA-LICHT*/ rebuild=(f=>function(){f();lichtBake()})(rebuild);   // nach jedem Neubau Lichtkarte neu backen
 let glitchV=0;const glitch=v=>{glitchV=Math.max(glitchV,v)};
 const hintEl=$('#hint');let hintN=0;function updateIntroHint(){hintEl.textContent=tr(coarse?'Ein Finger baut und zieht Flächen · zwei Finger drehen und zoomen · lange drücken reißt ab':'Linke Maustaste baut und zieht · rechts ziehen dreht · Rechtsklick reißt ab · Rad zoomt · WASD schiebt · 1–8 Werkzeug · Strg+Z zurück')}
 updateIntroHint();
@@ -2773,6 +2834,7 @@ window.NEON={renderer,   // renderer: für tests/metriken.py (Draw-Calls, Dreiec
   STAT,get crowns(){return CROWN.size},skyList:SKYL,autoSigns:(i,j)=>autoList(G[ix(i,j)],ix(i,j)),neonCover,BBON,gcarList:gcars,PROG,progEval,progReset,progCommit,inArea,get heliPads(){return[...new Set(HELI.values())].length},trains,signCover,wideOf,faceHL,setHour,setWeather,nextDaytime,wth,get hour(){return hour},AP,idleState:()=>({idle,mouseXY,over:overUI(),can:canIdle()}),roadAxis,roadKind,setPullMode,killIntro,get G(){return G},set G(v){G=v},rebuild,snap,load,restore,pick,makePlan,apply,setTool,generate,state,STATS,B,undo,redo,rectPlan,extrude,pullApply,regionOf,topRegion,botRegion,sideRegion,project,setQuality,setTilt,camera,controls,hl,keys,KV,topOf,rng,segOf,get tiltOn(){return tiltOn},get gcars(){return gcars.length},get undoN(){return undoS.length},get T(){return T}};
 /*AAA-P0*/ Object.defineProperties(window.NEON,{Q:{get(){return Q}},qManual:{get(){return qManual}},pixelRatio:{get(){return renderer.getPixelRatio()}},onQuality:{value:onQuality},precompile:{value:precompile},FB:{value:FB},
   autoRes:{get(){return FB.on},set(v){FB.on=!!v;FB.slow=FB.fast=0;if(!v&&FB.dyn<9){FB.dyn=9;onResize()}}}});   // autoRes=false: Regelung aus, Pixeldichte zurück auf den Nennwert der Stufe
+/*AAA-LICHT*/ Object.defineProperties(window.NEON,{licht:{value:LICHT},lichtBake:{value:lichtBake}});
 }
 </script>
 <script>setTimeout(function(){var l=document.getElementById('load');if(l&&!window.NEON){document.getElementById('loadP').textContent=tr('three.js konnte nicht geladen werden. Prüfe die Verbindung und lade die Seite neu.');}},15000);</script>
