@@ -1174,6 +1174,59 @@ const water=new Reflector(waterGeo,{clipBias:.003,textureWidth:512,textureHeight
 water.rotation.x=-Math.PI/2;water.material.uniforms.uTime=UT;scene.add(water);
 {const ob=water.onBeforeRender;water.onBeforeRender=function(r,sc,c){const v=rain.visible,h=hl.visible,g=ghost.visible,sv=snow.visible;rain.visible=hl.visible=ghost.visible=snow.visible=false;ob.call(this,r,sc,c);rain.visible=v;hl.visible=h;ghost.visible=g;snow.visible=sv}}   // Regen und Vorschau nicht spiegeln
 const waterLow=new THREE.Mesh(waterGeo,new THREE.MeshStandardMaterial({color:0x05060c,roughness:.18,metalness:.85,envMapIntensity:1}));waterLow.rotation.x=-Math.PI/2;scene.add(waterLow);
+/*AAA-MAT*/ // ===== Nasse Straßen: geteilte Planarspiegelung, Pfützen mit Füllstand, Regenringe, glossy per Mip-Stufe
+// Der Wasser-Reflector rendert seine Spiegelung für die Ebene der Straßen/Plätze (y=D+0.012) statt y=0: Asphalt liest das
+// RT exakt, das 0,15 tiefer liegende Wasser liest es mit kleinem Versatz (unter den Wellen unsichtbar). Kein zweiter Szenen-Render.
+// Q0: kein Reflector (Fake-Streifen + Env), Q1: halbe Auflösung, Q2: volle Auflösung. Mips des RT = Unschärfe nach Rauheit.
+const MATY=D+.012,MATU={refT:{value:water.getRenderTarget().texture},refM:{value:new THREE.Matrix4()},pr:{value:0},pud:{value:0},lod:{value:6},stk:{value:0}};
+const MAT={pud:-1,tgt:0};
+{const rt=water.getRenderTarget(),t=rt.texture;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter}
+function matRS(){return Q>=2?1:.5}   // Reflector-Auflösung relativ zum Bild
+{const ob=water.onBeforeRender,inv=new THREE.Matrix4();water.onBeforeRender=function(r,sc,c){
+  if(sc.overrideMaterial)return;   // GTAO-Normal-Pass u. ä.: nicht neu spiegeln (sonst stünden Normalen im RT, das der Asphalt liest; spart einen Szenen-Render)
+  const a=B.asph&&B.asph.mesh,f=B.refl&&B.refl.mesh,av=a&&a.visible,fv=f&&f.visible,e=this.matrixWorld.elements,y0=e[13];
+  if(a)a.visible=false;if(f)f.visible=false;e[13]=MATY;   // Asphalt nicht in sein eigenes RT (Feedback-Loop), Fake-Streifen nicht doppelt
+  ob.call(this,r,sc,c);
+  MATU.refM.value.copy(this.material.uniforms.textureMatrix.value).multiply(inv.copy(this.matrixWorld).invert());
+  e[13]=y0;if(a)a.visible=av;if(f)f.visible=fv}}
+{const ob=matAsph.onBeforeCompile,ok=matAsph.customProgramCacheKey;
+  matAsph.onBeforeCompile=(sh,r)=>{ob(sh,r);
+    sh.uniforms.uRefT=MATU.refT;sh.uniforms.uRefM=MATU.refM;sh.uniforms.uPR=MATU.pr;sh.uniforms.uPud=MATU.pud;sh.uniforms.uRefLod=MATU.lod;sh.uniforms.uRainP=water.material.uniforms.uRain;sh.uniforms.uTimeP=UT;
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
+uniform sampler2D uRefT;uniform mat4 uRefM;uniform float uPR,uPud,uRefLod,uRainP,uTimeP;`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+float mPud=0.0;vec2 mRip=vec2(0.0);bool mTop=normalize(vNw).y>0.9&&vWp.y>${(MATY-.004).toFixed(3)};
+if(mTop&&uPud>0.001){   // Pfütze = Mulde der Asphaltkarte unter dem Wasserstand (Height-Based Blending)
+float dep=clamp((0.77-texture2D(roughnessMap,vRoughnessMapUv).g)/0.65,0.0,1.0),th=1.02-0.85*uPud;
+mPud=smoothstep(th,th+0.22,dep);
+if(mPud>0.0){
+if(uRainP>0.0){vec2 cu=vWp.xz*7.0;float fp=max(fwidth(cu.x),fwidth(cu.y));   // Regenringe wie im Wasser-Shader
+if(fp<0.22){vec2 cl=floor(cu);float sd=fract(dot(fract(cl*vec2(.1031,.11369)),vec2(17.13,31.71)));
+vec2 dl=fract(cu)-(.32+.36*fract(sd*vec2(13.7,21.3)));float rd=length(dl),ag=fract(uTimeP*(.7+.4*sd)+sd);
+float rg=1.-smoothstep(.012,.035+fp,abs(rd-.28*ag));mRip=dl/max(rd,.012)*rg*(1.-ag)*(1.-smoothstep(.06,.22,fp))*uRainP;}}
+normal=normalize(mix(normal,nonPerturbedNormal,mPud)+(viewMatrix*vec4(mRip.x,0.0,mRip.y,0.0)).xyz*0.5*mPud);
+roughnessFactor=mix(roughnessFactor,uPR>0.0?0.04:0.2,mPud);diffuseColor.rgb*=mix(1.0,0.65,mPud);}}   // ohne Planar (Q0) bleibt die Pfütze etwas rau: die Env-Box soll nicht scharf erscheinen
+float mAmt=0.0;
+if(mTop&&uPR>0.0&&(uWet>0.0||mPud>0.0)){float gr=pow(1.0-clamp(normalize(cameraPosition-vWp).y,0.0,1.0),3.0),ro=clamp(roughnessFactor,0.04,1.0);
+mAmt=uPR*(mPud*(0.38+0.6*gr)+(1.0-mPud)*uWet*pow(1.0-ro,2.0)*(0.22+0.6*gr));}`).replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
+#if defined( RE_IndirectSpecular )
+radiance*=1.0-mAmt;   // Planarspiegelung ersetzt dort die Env-Box
+#endif`).replace('#include <opaque_fragment>',`if(mAmt>0.0){   // Planarspiegelung: klar in Pfützen, nass-glossy daneben
+float ro=clamp(roughnessFactor,0.04,1.0),amt=mAmt;
+vec4 pc=uRefM*vec4(vWp,1.0);vec2 uv=clamp(pc.xy/pc.w+(normal.xy-nonPerturbedNormal.xy)*0.05+mRip*0.012,0.0,1.0);
+vec3 rc=textureLod(uRefT,uv,clamp((ro-0.04)*uRefLod*1.7,0.0,uRefLod)).rgb;
+outgoingLight=outgoingLight*(1.0-0.3*amt)+rc*amt;}
+#include <opaque_fragment>`)};
+  matAsph.customProgramCacheKey=()=>ok()+'|mat'}
+{const ob=matRefl.onBeforeCompile,ok=matRefl.customProgramCacheKey;   // Fake-Streifen (lange schmale Quads) hängen an WETU, Lampenflecken nicht
+  matRefl.onBeforeCompile=(sh,r)=>{ob(sh,r);sh.uniforms.uStk=MATU.stk;
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying float vStk;').replace('vWp=(modelMatrix*mvPosition).xyz;','vWp=(modelMatrix*mvPosition).xyz;\nvStk=0.0;\n#ifdef USE_INSTANCING\nvStk=step(0.2,abs(length(instanceMatrix[0].xyz)-length(instanceMatrix[2].xyz)));\n#endif');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vStk;uniform float uStk;').replace('#include <opaque_fragment>','outgoingLight*=mix(1.0,uStk,vStk);\n#include <opaque_fragment>')};
+  matRefl.customProgramCacheKey=()=>ok()+'|mat'}
+function matUpd(dt){MAT.tgt=WETU.value;   // Füllstand: steigt in ~25 s, trocknet in ~45 s
+  if(MAT.pud<0)MAT.pud=MAT.tgt;else MAT.pud+=Math.max(-dt/45,Math.min(dt/25,MAT.tgt-MAT.pud));
+  MATU.pud.value=MAT.pud;MATU.pr.value=Q>=1?1:0;MATU.stk.value=WETU.value*(Q>=1?.35:1);
+  const rt=water.getRenderTarget();MATU.lod.value=Math.max(1,Math.floor(Math.log2(Math.max(rt.width,rt.height)))-1)}
+/*AAA-MAT Ende*/
 // ============================================================ Partikel: Regen, Dampf, Glühwürmchen, Funken
 const rainN=6500,rp=new Float32Array(rainN*6),re=new Float32Array(rainN*2);
 for(let n=0;n<rainN;n++){const ra=13*Math.sqrt(Math.random()),an=Math.random()*6.2832,x=Math.cos(an)*ra,y=Math.random()*11,z=Math.sin(an)*ra;rp.set([x,y,z,x,y,z],n*6);re[n*2+1]=1}
@@ -2175,8 +2228,9 @@ function qAfter(q,q0,manual,re){UQ.value=q;if(manual)FB.dyn=9;FB.slow=FB.fast=0;
   for(const fn of QHOOKS){try{if(fn(q,q0))re=true}catch(e){console.error(e)}}
   if(re&&q!==q0)precompile(true)}
 /*AAA-P0 Ende*/
+/*AAA-MAT*/ onQuality(q=>{MATU.pr.value=q>=1?1:0;MATU.stk.value=WETU.value*(q>=1?.35:1)});   // sofort umschalten, matUpd hält es danach je Bild nach
 function onResize(){const w=innerWidth,h=innerHeight,pr=qPR();renderer.setPixelRatio(pr);renderer.setSize(w,h,false);composer.setPixelRatio(pr);composer.setSize(w,h);
-  camera.aspect=w/h;camera.updateProjectionMatrix();water.getRenderTarget().setSize(Math.round(w*pr*.5),Math.round(h*pr*.5));fx.uniforms.uRes.value.set(w*pr,h*pr);tiltH.uniforms.uStep.value.set(3.2/w,0);tiltV.uniforms.uStep.value.set(0,3.2/h);US.value=h*pr/(2*Math.tan(camera.fov*Math.PI/360))}
+  camera.aspect=w/h;camera.updateProjectionMatrix();water.getRenderTarget().setSize(Math.round(w*pr*matRS()),Math.round(h*pr*matRS()));fx.uniforms.uRes.value.set(w*pr,h*pr);tiltH.uniforms.uStep.value.set(3.2/w,0);tiltV.uniforms.uStep.value.set(0,3.2/h);US.value=h*pr/(2*Math.tan(camera.fov*Math.PI/360))}
 addEventListener('resize',onResize);
 function setQuality(q,manual){q=Math.max(0,Math.min(2,q|0));const q0=Q,re=!!q!==!!q0;Q=q;if(manual){qManual=true;try{localStorage.setItem(LSQ,String(q))}catch(e){}}
   water.visible=!!q;waterLow.visible=!q;gtao.enabled=aoMix.enabled=!!q;CSU.value=q?.5:1;renderer.shadowMap.enabled=!!q;moon.castShadow=!!q;
@@ -2755,6 +2809,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;UT.val
   if(areaLine.visible){areaFlash=Math.max(0,areaFlash-dt);areaMat.opacity=.22+.08*Math.sin(T*2)+Math.min(1,areaFlash)*.6*(.6+.4*Math.sin(T*14))}
   updCars(dt);updGCars(dt);updPeds(dt);updSparks(dt);updTrains(dt);
   if(updWeather(dt)||atmoDirty){atmoDirty=false;computeAP();applyAP()}
+  /*AAA-MAT*/ matUpd(dt);
   matBlink.color.setScalar(Math.sin(T*2.6)>.55?1:.08);matSign.color.setScalar(.93+.07*Math.sin(T*1.7)*(Math.random()<.02?-6:1));
   for(let a=0;a<3;a++){const ph=T/7+a*.33,f=ph%1,id=(Math.floor(ph)*3+a*2)%6;if(matAd[a].map!==tex.ads[id])matAd[a].map=tex.ads[id];matAd[a].color.setScalar(f<.04?(Math.random()<.5?2.2:.25):1);
     const pf=(T/9)%1,pid=(Math.floor(T/9)+a)%3;if(matAdP[a].map!==tex.adsP[pid])matAdP[a].map=tex.adsP[pid];matAdP[a].color.setScalar(pf<.035?(Math.random()<.5?2.2:.25):1.05)}
@@ -2771,6 +2826,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;UT.val
 precompile(false).then(()=>{if(intro)intro.resume();requestAnimationFrame(t=>{last=t;FB.prev=t;frame(t);const l=$('#load');l.style.opacity='0';setTimeout(()=>l.remove(),900)})});
 window.NEON={renderer,   // renderer: für tests/metriken.py (Draw-Calls, Dreiecke)
   STAT,get crowns(){return CROWN.size},skyList:SKYL,autoSigns:(i,j)=>autoList(G[ix(i,j)],ix(i,j)),neonCover,BBON,gcarList:gcars,PROG,progEval,progReset,progCommit,inArea,get heliPads(){return[...new Set(HELI.values())].length},trains,signCover,wideOf,faceHL,setHour,setWeather,nextDaytime,wth,get hour(){return hour},AP,idleState:()=>({idle,mouseXY,over:overUI(),can:canIdle()}),roadAxis,roadKind,setPullMode,killIntro,get G(){return G},set G(v){G=v},rebuild,snap,load,restore,pick,makePlan,apply,setTool,generate,state,STATS,B,undo,redo,rectPlan,extrude,pullApply,regionOf,topRegion,botRegion,sideRegion,project,setQuality,setTilt,camera,controls,hl,keys,KV,topOf,rng,segOf,get tiltOn(){return tiltOn},get gcars(){return gcars.length},get undoN(){return undoS.length},get T(){return T}};
+/*AAA-MAT*/ Object.defineProperty(window.NEON,'mat',{value:{U:MATU,get pud(){return MAT.pud},set pud(v){MAT.pud=v;MATU.pud.value=v},get rt(){return water.getRenderTarget()},get rtSize(){const t=water.getRenderTarget();return[t.width,t.height]},get asphProgram(){const m=B.asph.mesh,p=m&&renderer.properties.get(m.material).currentProgram;return p?p.cacheKey:''}}});
 /*AAA-P0*/ Object.defineProperties(window.NEON,{Q:{get(){return Q}},qManual:{get(){return qManual}},pixelRatio:{get(){return renderer.getPixelRatio()}},onQuality:{value:onQuality},precompile:{value:precompile},FB:{value:FB},
   autoRes:{get(){return FB.on},set(v){FB.on=!!v;FB.slow=FB.fast=0;if(!v&&FB.dyn<9){FB.dyn=9;onResize()}}}});   // autoRes=false: Regelung aus, Pixeldichte zurück auf den Nennwert der Stufe
 }
