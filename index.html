@@ -921,13 +921,23 @@ if(on>.5 && det>0.){
 }
 vec3 R=reflect(V,N);
 float grazing=1.-clamp(abs(dot(V,N)),0.,1.);
-float fr=.055+.65*grazing*grazing*grazing*grazing+.22*uDay;
 vec3 skyGlass=mix(uGlassHorizon,uGlassSky,smoothstep(-.15,.55,R.y))*(.35+.3*uDay);   // gedämpft, sonst wirken dunkle Fenster in hellen Stimmungen beleuchtet
-col=mix(col,skyGlass+vec3(.012,.015,.022),fr);
+vec3 rc=skyGlass+vec3(.012,.015,.022);
+if(uProbeOn>.5){   // Spiegelung der Stadt: Probe-Cubemap, box-projiziert aufs Spielfeld (Parallaxe-Korrektur), leicht unscharf
+  vec3 Rj=normalize(R+(Tn*(fract(sd*71.3)-.5)+vec3(0.,fract(sd*37.9)-.5,0.))*.16);   // jede Scheibe minimal verkantet: Nachbarfenster spiegeln verschiedene Stellen, das liest sich als Glas
+  vec3 bmin=vec3(-10.8,.12,-10.8),bmax=vec3(10.8,12.,10.8),pp=clamp(vWp,bmin+.02,bmax-.02),Rs=Rj+vec3(1e-4);
+  vec3 tf=max((bmax-pp)/Rs,(bmin-pp)/Rs);float th=min(min(tf.x,tf.y),tf.z);
+  vec3 pc=textureLod(uProbe,pp+Rs*th-uProbePos,mix(2.5,.6,det)).rgb;   // nah scharf (Neon bleibt erkennbar), fern weich
+  rc=mix(pc,rc,smoothstep(.35,.9,R.y)*.7);}
+float fr=min(.85,.22+.08*uDay+.6*grazing*grazing*grazing*grazing);   // Glas spiegelt 22–30 % (frontal), streifend bis 85 %
+col=mix(col,rc,fr)+col*fr*on*.5;   // erleuchtete Räume scheinen durch die Spiegelung hindurch
 diffuseColor.rgb=mix(vec3(.03,.03,.035),col,smoothstep(.3,.7,txw.r));
 if(jm>0.){float dep=1.-clamp(max(jo.x,jo.y)/max(RV*abs(jside>.5?dr0.x:dr0.y)/max(dr0.z,.45),1e-4),0.,1.);   // 0 an der Außenkante, 1 am Rahmen
 vec3 jc=vec3(.055,.055,.062)*(.5+.9*uDay)*(jside>.5?.75:(uwr.y>1.?.45:1.15))*(1.-.35*dep)+L*wall*on*.2*dep*(1.-uDay);
 diffuseColor.rgb=mix(diffuseColor.rgb,jc,jm);}}`;
+/*FENSTER-SPIEGELUNG*/ // Reflexions-Probe: eine Cubemap der Stadt aus der Feldmitte, neu nach jedem Neubau und bei Licht-/Wetterwechsel
+// (gedrosselt). Fenster lesen sie box-projiziert. Während der Aufnahme liest das Fensterglas eine Ersatz-Cubemap (keine Rückkopplung).
+const PROBE={u:{value:null},pos:{value:new THREE.Vector3(0,3,0)},on:{value:0},dirty:true,ready:false,face:-1,last:-99,key:'',size:0,cam:null,rt:null,dummy:null};
 const CSU={value:.5},glassHorizon={value:new THREE.Color()},glassSky={value:new THREE.Color()},DAYU={value:0},SNOWU={value:0},WETU={value:0};   // WETU: Nässe bei Regen (0–1); CSU: Kontaktschatten unter Simsen (Q0 voll, Q1 halb – dort hilft GTAO)
 const BOUNCE={a:{value:new THREE.Color()},b:{value:new THREE.Color()},s:{value:.5}};
 /*AAA-LICHT*/ // ===== Neon-Lichtkarte (P1): alle Leuchtquellen werden nach jedem Neubau von oben als farbige Kleckse in eine Welt-Textur
@@ -1057,9 +1067,11 @@ gl_Position=projectionMatrix*mvPosition;`);
     if(wuv)sh.fragmentShader=sh.fragmentShader.replace('#include <bumpmap_pars_fragment>','vec2 gWuv;float gDet=1.0;varying vec2 vScl;\n'+THREE.ShaderChunk.bumpmap_pars_fragment.replaceAll('vBumpMapUv','gWuv')).replace('#include <roughnessmap_fragment>',THREE.ShaderChunk.roughnessmap_fragment.replaceAll('vRoughnessMapUv','gWuv')).replace('#include <normal_fragment_begin>',THREE.ShaderChunk.normal_fragment_begin.replaceAll('vNormalMapUv','gWuv')+'\n#ifdef USE_NORMALMAP_TANGENTSPACE\nif(dot(tbn[0],tbn[0])>0.0&&dot(tbn[1],tbn[1])>0.0){tbn[0]=normalize(tbn[0]);tbn[1]=normalize(tbn[1]);}   // Welt-UV läuft senkrecht 1/H-mal schneller: T und B getrennt normieren, sonst sind senkrechte Reliefs gedämpft\n#endif').replace('#include <normal_fragment_maps>',THREE.ShaderChunk.normal_fragment_maps.replaceAll('vNormalMapUv','gWuv')+'\nnormal=normalize(mix(nonPerturbedNormal,normal,gDet));');
     if(room){
       sh.uniforms.uResidents=residentAtlas;sh.uniforms.uGlassHorizon=glassHorizon;sh.uniforms.uGlassSky=glassSky;sh.uniforms.uDay=DAYU;
+      sh.uniforms.uProbe=PROBE.u;sh.uniforms.uProbePos=PROBE.pos;sh.uniforms.uProbeOn=PROBE.on;
       sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
 varying vec3 vWp;varying vec3 vNw;varying vec2 vScl;flat varying float vSeed;
 uniform float uTime,uDay;uniform sampler2D uResidents;uniform vec3 uGlassHorizon,uGlassSky;
+uniform samplerCube uProbe;uniform vec3 uProbePos;uniform float uProbeOn;
 float h1(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
 float sbx(vec2 p,vec2 c,vec2 h){vec2 d=abs(p-c)-h;return length(max(d,0.))+min(max(d.x,d.y),0.);}
 float fil(float d,float w){return 1.-smoothstep(-w,w,d);}
@@ -1358,6 +1370,30 @@ col=mix(uFogC,col,exp(-uFogD*uFogD*dot(eye,eye)));gl_FragColor=vec4(col,1.);
 }`};
 const waterGeo=new THREE.PlaneGeometry(400,400);
 const water=new Reflector(waterGeo,{clipBias:.003,textureWidth:512,textureHeight:512,shader:WaterShader,multisample:0});
+/*FENSTER-SPIEGELUNG*/
+function probeSize(){return Q>=2?256:Q?128:64}
+function probeInit(){const n=probeSize();if(PROBE.size===n)return;if(PROBE.rt)PROBE.rt.dispose();PROBE.size=n;
+  PROBE.rt=new THREE.WebGLCubeRenderTarget(n,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});
+  PROBE.cam=new THREE.CubeCamera(.3,250,PROBE.rt);PROBE.cam.position.copy(PROBE.pos.value);
+  if(!PROBE.dummy){PROBE.dummy=new THREE.CubeTexture();PROBE.dummy.needsUpdate=true}
+  PROBE.u.value=PROBE.rt.texture;PROBE.ready=false;PROBE.on.value=0;PROBE.face=-1;PROBE.dirty=true}   // neues Ziel ist leer: bis zur ersten vollen Runde altes Himmelsglas
+function probePlace(){let bi=-1,bd=1e9;for(let n=0;n<N*N;n++){const c=G[n];if(c.m)continue;const i=n%N,j=(n/N)|0,d=(i-(N-1)/2)**2+(j-(N-1)/2)**2;if(d<bd){bd=d;bi=n}}   // freies Feld nahe der Mitte, sonst steht die Probe in einem Haus
+  if(bi>=0)PROBE.pos.value.set(wx(bi%N),3,wz((bi/N)|0));PROBE.cam.position.copy(PROBE.pos.value)}
+function probeFace(k){   // eine Würfelseite; im Spiel eine je Bild, damit es beim Neuaufnehmen nicht ruckelt
+  const rt=PROBE.rt,t=rt.texture,u=PROBE.u,wv=water.visible,pr=MATU.pr.value,cam=PROBE.cam;
+  if(k===0){probePlace();if(cam.coordinateSystem!==renderer.coordinateSystem){cam.coordinateSystem=renderer.coordinateSystem;cam.updateCoordinateSystem()}cam.updateMatrixWorld(true)}
+  u.value=PROBE.dummy;PROBE.on.value=0;water.visible=false;MATU.pr.value=0;   // Glas liest nicht aus dem Ziel (Feedback); Wasser-Spiegel sparen; Asphalt ohne Planar-RT (gehört zur Hauptkamera)
+  const hid=[];scene.traverse(o=>{const m=o.material;if(o!==sky&&o.visible&&m&&(Array.isArray(m)?m[0]:m).transparent){o.visible=false;hid.push(o)}});   // Regen, Dampf, Schleier, Lichtkegel: aus der Nähe ein grauer Vorhang
+  const cur=renderer.getRenderTarget(),cf=renderer.getActiveCubeFace(),cm=renderer.getActiveMipmapLevel(),ar=renderer.autoClear;
+  t.generateMipmaps=k===5;renderer.autoClear=true;   // Mips erst nach der letzten Seite
+  try{renderer.setRenderTarget(rt,k);renderer.render(scene,cam.children[k])}
+  finally{renderer.setRenderTarget(cur,cf,cm);renderer.autoClear=ar;t.generateMipmaps=true;MATU.pr.value=pr;water.visible=wv;u.value=t;for(const o of hid)o.visible=true;
+    if(k===5){PROBE.ready=true;PROBE.last=performance.now()/1000}PROBE.on.value=PROBE.ready?1:0}}
+function probeCapture(){probeInit();for(let k=0;k<6;k++)probeFace(k);PROBE.face=-1;PROBE.dirty=false}   // sofort komplett (Tests)
+function probeTick(){const key=[Q,(DAYU.value*12)|0,(WETU.value*4)|0,(SNOWU.value*4)|0].join();if(key!==PROBE.key){PROBE.key=key;PROBE.dirty=true}
+  if(PROBE.face>=0){probeFace(PROBE.face);PROBE.face=PROBE.face<5?PROBE.face+1:-1;return}
+  if(PROBE.dirty&&performance.now()/1000-PROBE.last>(Q?1.5:4)){probeInit();PROBE.dirty=false;PROBE.face=0}}   // gedrosselt; Neubau während einer laufenden Runde wird danach nachgeholt
+function probeDirty(){PROBE.dirty=true}
 water.rotation.x=-Math.PI/2;water.material.uniforms.uTime=UT;scene.add(water);
 {const ob=water.onBeforeRender;water.onBeforeRender=function(r,sc,c){const v=rain.visible,h=hl.visible,g=ghost.visible,sv=snow.visible;rain.visible=hl.visible=ghost.visible=snow.visible=false;ob.call(this,r,sc,c);rain.visible=v;hl.visible=h;ghost.visible=g;snow.visible=sv}}   // Regen und Vorschau nicht spiegeln
 const waterLow=new THREE.Mesh(waterGeo,new THREE.MeshStandardMaterial({color:0x05060c,roughness:.18,metalness:.85,envMapIntensity:1}));waterLow.rotation.x=-Math.PI/2;scene.add(waterLow);
@@ -2973,7 +3009,7 @@ function stats(){
   $('#stat').textContent=tr(count===1?'{count} Etage · höchster Turm {height}':'{count} Etagen · höchster Turm {height}',{count,height})+(window.PROG&&PROG.cnt.floors?' · '+tr('{n} von dir',{n:PROG.cnt.floors}):'');
   $('#dist').textContent=districtLabel()
 }
-function rebuild(){streetMarks.clear();buildAll();buildStreetGraph();rebuildAux();rebuildTrains();updLanes();rebuildPeds();rebuildGCars();stats()}
+function rebuild(){streetMarks.clear();buildAll();buildStreetGraph();rebuildAux();rebuildTrains();updLanes();rebuildPeds();rebuildGCars();stats();probeDirty()}
 /*AAA-LICHT*/ rebuild=(f=>function(){f();lichtSoon()})(rebuild);   // nach jedem Neubau Licht- und Höhenkarte neu backen (gebündelt, s. lichtSoon)
 /*AAA-LICHT*/ onQuality(q=>{LICHT.sky.value=q?.9:1;LICHT.cs.value=q?.55:1});   // Höhenkarten-AO: Q0 voll (kein GTAO), ab Hoch schwächer, sonst doppelt mit GTAO
 let glitchV=0;const glitch=v=>{glitchV=Math.max(glitchV,v)};
@@ -3174,6 +3210,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;UT.val
   /*AAA-FEEL*/feelTick();
   if(updWeather(dt)||atmoDirty){atmoDirty=false;computeAP();applyAP()}
   /*AAA-MAT*/ matUpd(dt);
+  /*FENSTER-SPIEGELUNG*/ if(!FB.hold)probeTick();
   matBlink.color.setScalar(Math.sin(T*2.6)>.55?1:.08);matSign.color.setScalar(.93+.07*Math.sin(T*1.7)*(Math.random()<.02?-6:1));
   for(let a=0;a<3;a++){const ph=T/7+a*.33,f=ph%1,id=(Math.floor(ph)*3+a*2)%6;if(matAd[a].map!==tex.ads[id])matAd[a].map=tex.ads[id];matAd[a].color.setScalar(f<.04?(Math.random()<.5?2.2:.25):1);
     const pf=(T/9)%1,pid=(Math.floor(T/9)+a)%3;if(matAdP[a].map!==tex.adsP[pid])matAdP[a].map=tex.adsP[pid];matAdP[a].color.setScalar(pf<.035?(Math.random()<.5?2.2:.25):1.05)}
@@ -3196,6 +3233,7 @@ window.NEON={renderer,   // renderer: für tests/metriken.py (Draw-Calls, Dreiec
 /*AAA-LICHT*/ Object.defineProperties(window.NEON,{licht:{value:LICHT},lichtBake:{value:lichtBake}});
 /*AAA-FOG*/ Object.defineProperties(window.NEON,{FOGH:{value:FOGH},FOGHC:{value:FOGHC},FOGP:{value:FOGP},hfog:{value:{K:HFOG.K,apply:applyHFog}}});   // Höhennebel-Parameter (A, 1/Skalenhöhe, h0, Exp²) und Farbe – für tests/pruefung.py
 /*AAA-AA*/ window.NEON.aa=AA;
+/*FENSTER-SPIEGELUNG*/ window.NEON.PROBE=PROBE;window.NEON.probeCapture=probeCapture;if(!window.NEON.scene)window.NEON.scene=scene;
 /*AAA-FEEL*/ Object.defineProperty(window.NEON,'feel',{value:{S:FEEL,U:FEELU,ring:feelRing,ghost:feelGhost,dust:feelDust,get active(){return feelRing.count>0||feelGhost.count>0||fdGeo.drawRange.count>0},get last(){return FEEL.last},get T(){return T}}});
 }
 </script>
