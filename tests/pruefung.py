@@ -486,6 +486,19 @@ def desktop(p):
     pg.evaluate("NEON.setWeather('rain',true,true,true);NEON.setHour(%s)" % h0)
     pruefe('Look: Neon sticht durch den Bodennebel, Nebelfarbe nachts satt, Spiegel-Knie und satte Lichtkarte aktiv',
            lk['pun'] >= 5 and lk['P'][2] > 0.3 and lk['fsat'] > 0.5 and lk['rc'] > 0 and lk['sat'] > 1, str(lk))
+    # Fenster-Spiegelung: Cubemap-Probe der Stadt (frei stehend, ohne Transparentes aufgenommen), Größe je Stufe, Neuaufnahme nach Neubau Seite für Seite
+    fs = pg.evaluate("""(()=>{const P=NEON.PROBE,S=NEON.scene,tr=()=>{let n=0;S.traverse(o=>{const m=o.material;if(o.visible&&m&&(Array.isArray(m)?m[0]:m).transparent)n++});return n};
+      const t0=tr(),r=[];for(const q of[0,2,1]){NEON.setQuality(q,true);NEON.probeCapture();r.push(P.rt.width)}
+      const n=P.rt.width,buf=new Uint16Array(n*n*4);let nz=0;for(let f=0;f<6;f++){NEON.renderer.readRenderTargetPixels(P.rt,0,0,n,n,buf,f);for(let i=0;i<buf.length;i+=4)if(buf[i]|buf[i+1]|buf[i+2])nz++}
+      const p=P.pos.value,c=NEON.G[Math.round(p.z+9.5)*20+Math.round(p.x+9.5)];
+      const gl=NEON.renderer.getContext();let prog=0;for(const pr of NEON.renderer.info.programs||[]){try{if(gl.getShaderSource(pr.fragmentShader).includes('uProbe'))prog++}catch(e){}}
+      return {r,on:P.on.value,ready:P.ready,tex:P.u.value===P.rt.texture,frei:!c.m,anteil:nz/(6*n*n),tr:[t0,tr()],prog}})()""")
+    pruefe('Fenster-Spiegelung: Probe je Stufe 64/256/128, frei stehend, gefüllt, Transparentes danach wieder sichtbar',
+           fs['r'] == [64, 256, 128] and fs['on'] == 1 and fs['ready'] and fs['tex'] and fs['frei'] and fs['anteil'] > 0.5 and fs['tr'][0] == fs['tr'][1] and fs['prog'] >= 1, str(fs))
+    l0 = pg.evaluate('NEON.PROBE.last')
+    pg.evaluate('NEON.rebuild()')
+    pg.wait_for_function(f'NEON.PROBE.last>{l0}&&NEON.PROBE.face<0&&!NEON.PROBE.dirty', timeout=60000)
+    pruefe('Fenster-Spiegelung wird nach einem Neubau neu aufgenommen', pg.evaluate('NEON.PROBE.on.value===1&&NEON.PROBE.ready'))
     # Qualitätsstufen und Bildzeit-Regelung (AAA-P0)
     pg.evaluate('NEON.autoRes=false')
     pg.evaluate('NEON.setQuality(1,false)')
