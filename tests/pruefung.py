@@ -493,12 +493,12 @@ def desktop(p):
     pruefe('Ultra (Q2) gesetzt und rendert ohne Seitenfehler', q2[0] == 2 and q2[4] == 2 and q2[1] == 'Ultra' and q2[2] and q2[3] > 0 and not neu, f"{q2}; {'; '.join(neu[:2])}")
     zyklus = pg.evaluate("(()=>{const b=document.querySelector('[data-m=quality]'),r=[];for(let k=0;k<3;k++){b.click();r.push(NEON.Q+':'+document.getElementById('qLbl').textContent)}return r.join(',')})()")
     pruefe('Menü schaltet Schonend → Hoch → Ultra zyklisch', zyklus in ('0:Schonend,1:Hoch,2:Ultra', '0:Low,1:High,2:Ultra'), zyklus)
-    # Kantenglättung (AAA-AA): FXAA in Q0, SMAA + Szenen-MSAA in Q1/Q2, direkt nach dem OutputPass, Ping-Pong-Ziele ohne MSAA
+    # Kantenglättung (AAA-AA): Q0 ohne Nachglättung (nur Neon-Mindestbreite), SMAA + Szenen-MSAA in Q1/Q2, direkt nach dem OutputPass, Ping-Pong-Ziele ohne MSAA
     aa = pg.evaluate("""(()=>{const A=NEON.aa,ps=A.composer.passes,io=ps.findIndex(p=>p.constructor.name==='OutputPass'),r=[];
       for(const q of[0,1,2]){NEON.setQuality(q,true);r.push([q,+A.fxaa.enabled,+A.smaa.enabled,+A.ms,A.ms?A.rt.samples:0,A.composer.renderTarget1.samples+A.composer.renderTarget2.samples].join(':'))}
       return [r.join(' '),ps.indexOf(A.smaa)===io+1&&ps.indexOf(A.fxaa)===io+2]})()""")
-    pruefe('Kantenglättung je Stufe: Q0 FXAA, Q1 SMAA+4×MSAA, Q2 SMAA+8×MSAA (nur Szene), direkt nach OutputPass',
-           aa[0] == '0:1:0:0:0:0 1:0:1:1:4:0 2:0:1:1:8:0' and aa[1], str(aa))
+    pruefe('Kantenglättung je Stufe: Q0 nur Mindestbreite, Q1 SMAA+4×MSAA, Q2 SMAA+8×MSAA (nur Szene), direkt nach OutputPass',
+           aa[0] == '0:0:0:0:0:0 1:0:1:1:4:0 2:0:1:1:8:0' and aa[1], str(aa))
     hell = pg.evaluate("""(()=>{const r=[];for(const q of[0,2]){NEON.setQuality(q,true);NEON.aa.composer.render(0.016);const c=document.createElement('canvas');c.width=64;c.height=40;
       const x=c.getContext('2d');x.drawImage(NEON.renderer.domElement,0,0,64,40);const d=x.getImageData(0,0,64,40).data;let s=0;for(let i=0;i<d.length;i+=4)s+=d[i]+d[i+1]+d[i+2];r.push(Math.round(s/(d.length/4*3)))}return r})()""")
     pruefe('Bild mit FXAA (Q0) und mit SMAA+MSAA-Kopie (Q2) ist nicht leer', all(v > 3 for v in hell), str(hell))

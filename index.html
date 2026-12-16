@@ -2451,14 +2451,14 @@ function setQuality(q,manual){q=Math.max(0,Math.min(2,q|0));const q0=Q,re=!!q!==
   Szenen-MSAA deutlich stärker als vorher, mit Szenen-MSAA etwa wie vorher bei glatteren Kanten. Deshalb: MSAA nur noch im
   RenderPass (eigenes Ziel, danach eine Kopie in den Lesepuffer), die Ping-Pong-Ziele des Composers laufen in allen Stufen ohne MSAA
   (vorher in Q1 4× für jeden Vollbild-Pass mit Resolve: Bandbreite ohne Nutzen).*/
-const AA={composer,ms:false,msQ:1,smaa:new SMAAPass(1,1),fxaa:new ShaderPass(FXAAShader),rt:new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:4}),
+const AA={composer,ms:false,msQ:1,fxaaQ0:false,smaa:new SMAAPass(1,1),fxaa:new ShaderPass(FXAAShader),rt:new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:4}),
   copy:new ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`uniform sampler2D tDiffuse;varying vec2 vUv;void main(){gl_FragColor=texture2D(tDiffuse,vUv);}`}),AAW};
 AA.fxaa.setSize=(w,h)=>AA.fxaa.uniforms.resolution.value.set(1/Math.max(1,w),1/Math.max(1,h));
 {const i=composer.passes.findIndex(p=>p instanceof OutputPass)+1;composer.insertPass(AA.smaa,i);composer.insertPass(AA.fxaa,i+1);
   const rp=composer.passes[0],rr=rp.render.bind(rp);rp.setSize=(w,h)=>AA.rt.setSize(w,h);
   rp.render=(r,w,rb,dt,mk)=>{if(!AA.ms||rp.renderToScreen)return rr(r,w,rb,dt,mk);rr(r,w,AA.rt,dt,mk);AA.copy.render(r,rb,AA.rt)}}
-function aaQuality(q){AA.smaa.enabled=q>=1;AA.fxaa.enabled=q===0;AA.ms=q>=AA.msQ;AAW.value=1;const ns=q>=2?8:4;if(AA.rt.samples!==ns){AA.rt.samples=ns;AA.rt.dispose()}
+function aaQuality(q){AA.smaa.enabled=q>=1;AA.fxaa.enabled=AA.fxaaQ0&&q===0;AA.ms=q>=AA.msQ;AAW.value=1;const ns=q>=2?8:4;if(AA.rt.samples!==ns){AA.rt.samples=ns;AA.rt.dispose()}
   for(const t of[composer.renderTarget1,composer.renderTarget2])if(t.samples!==0){t.samples=0;t.dispose()}
   if(!AA.ms&&AA.rt.width>1){const w=AA.rt.width,h=AA.rt.height;AA.rt.dispose();AA.rt.setSize(w,h)}}
 onQuality(aaQuality);
