@@ -34,6 +34,7 @@ def bildwerte(pfad):
 P.libs_holen()
 with sync_playwright() as p:
     b, pg, meld = P.seite(p, 1400, 860)
+    pg.evaluate('NEON.autoRes=false')   # Bildzeit-Regelung aus: gemessen wird Q1 mit Nenn-Pixeldichte
     pg.wait_for_timeout(6000)
     pg.evaluate('NEON.killIntro()'); pg.evaluate('NEON.setQuality(1,true)'); pg.evaluate('NEON.setTilt(true)')
     pg.evaluate("document.body.classList.add('photo')")

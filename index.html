@@ -359,6 +359,8 @@ const english={
   "Stadt-Code kopiert": "City code copied",
   "Effekte: Hoch": "Effects: High",
   "Effekte: Schonend": "Effects: Low",
+  "Effekte: Ultra": "Effects: Ultra",
+  "Ultra": "Ultra",
   "Füge einen Stadt-Code ein, den du kopiert oder bekommen hast.": "Paste a city code you copied or received.",
   "Kopieren war nicht erlaubt. Markiere den Code und kopiere ihn selbst.": "Clipboard access is unavailable. Select the code and copy it manually.",
   "Stadt geladen: {name}": "City loaded: {name}",
@@ -2132,14 +2134,55 @@ controls.target.set(0,2.6,0);
 const camAt=(r,phi,th)=>camera.position.set(controls.target.x+r*Math.sin(phi)*Math.sin(th),controls.target.y+r*Math.cos(phi),controls.target.z+r*Math.sin(phi)*Math.cos(th));
 camAt(23.5,1.07,.78);
 controls.addEventListener('change',()=>{const t=controls.target;t.x=Math.max(-12,Math.min(12,t.x));t.z=Math.max(-12,Math.min(12,t.z));t.y=Math.max(0,Math.min(9,t.y))});
-function onResize(){const w=innerWidth,h=innerHeight,pr=Q?Math.min(devicePixelRatio,1.75):Math.min(devicePixelRatio,1);renderer.setPixelRatio(pr);renderer.setSize(w,h,false);composer.setPixelRatio(pr);composer.setSize(w,h);
+/*AAA-P0*/ // ===== Qualitätsstufen-Infrastruktur: Q=0 „Schonend“, Q=1 „Hoch“, Q=2 „Ultra“ (alles, was bei Q≥1 an ist, bleibt bei Q2 an)
+// Pakete hängen Ultra-only-Pfade so an:  onQuality((q,prev)=>{meinPass.enabled=q>=2})
+//   fn(q,prev) läuft bei JEDEM setQuality – auch beim ersten Aufruf beim Start (dann q===prev). Wer erst nach dem Start
+//   registriert, ruft fn(Q,Q) einmal selbst auf. Hooks sollen nur Schalter umlegen (visible/enabled/Uniforms), keine
+//   Materialien neu kompilieren; wer doch needsUpdate setzt, gibt true zurück → danach wird vorkompiliert (precompile).
+// Shader, die von der Stufe abhängen: Uniform UQ ({value:Q}, 0/1/2) in popify/onBeforeCompile einhängen statt Defines,
+//   dann ist Umschalten ohne Neukompilieren möglich. Muss es ein Define sein: Stufe in den customProgramCacheKey.
+const QN=['Schonend','Hoch','Ultra'];   // Label-Schlüssel (tr) je Stufe
+const UQ={value:Q};const QHOOKS=[];
+function onQuality(fn){QHOOKS.push(fn);return fn}
+try{if(localStorage.getItem(LSQ)!==null)qManual=true}catch(e){}   // gespeicherte Stufe hat der Nutzer selbst gewählt
+// Bildzeit-Regelung (Frame Budget): gleitender Mittelwert der Bildzeit; unter ~40 FPS erst Pixeldichte in 0,25-Schritten
+// bis 0,75 senken, dann (nur ohne qManual) eine Stufe tiefer; bei viel Luft (>~54 FPS) langsam wieder hoch.
+// Hysterese: runter nach 2 s zu langsam, hoch erst nach FB.up s (verdoppelt sich, wenn ein Hochschalten gleich wieder
+// zurückgenommen werden musste). Fotomodus regelt nicht herunter. Aus für Tests: NEON.autoRes=false.
+const FB={on:true,ema:16.7,prev:0,t:0,warm:2.5,cool:0,slow:0,fast:0,dyn:9,up:6,lastUp:-99,hold:0,tok:0};
+function prMax(){return Math.min(devicePixelRatio,Q>=2?2:Q?1.75:1)}
+function qPR(){const m=prMax();return Math.max(Math.min(.75,m),Math.min(m,FB.dyn))}
+function frameBudget(now){const ms=now-FB.prev;FB.prev=now;
+  if(!FB.on||FB.hold||document.hidden||!(ms>0&&ms<1000))return;   // Pausen (Hintergrund-Tab, Vorkompilieren) zählen nicht
+  const c=Math.min(ms,100),s=c/1000;FB.t+=s;FB.ema+=(c-FB.ema)*.06;if(FB.t<FB.warm)return;   // einzelne Hänger (Neubau, GC) zählen gekappt
+  if(FB.ema>25){FB.slow+=s;FB.fast=0}else if(FB.ema<18.5){FB.fast+=s;FB.slow=0}else{FB.slow=Math.max(0,FB.slow-s);FB.fast=0}
+  if(FB.t<FB.cool)return;
+  const cur=qPR();
+  if(FB.slow>2&&!document.body.classList.contains('photo')){
+    if(FB.t-FB.lastUp<10)FB.up=Math.min(120,FB.up*2);   // Pendelschutz
+    if(cur>.76){FB.dyn=Math.max(.75,Math.ceil(cur*4-.01)/4-.25);onResize()}
+    else if(Q>0&&!qManual){FB.dyn=1;setQuality(Q-1,false);toast('Effekte reduziert, damit alles flüssig läuft')}
+    else{FB.slow=0;return}
+    FB.slow=FB.fast=0;FB.cool=FB.t+2.5}
+  else if(FB.fast>FB.up&&cur<prMax()-.01){const n=Math.floor(cur*4+.01)/4+.25;FB.dyn=n>=prMax()-.01?9:n;onResize();FB.slow=FB.fast=0;FB.lastUp=FB.t;FB.cool=FB.t+2.5}}
+// Shader-Vorkompilieren (PSO Precaching): renderer.compileAsync baut alle sichtbaren Programme (mit
+// KHR_parallel_shader_compile parallel), bevor sie gebraucht werden. hold=true: solange nicht neu zeichnen (das letzte Bild
+// bleibt stehen, höchstens 1,5 s), statt beim ersten Zeichnen synchron zu kompilieren.
+function precompile(hold){if(!renderer.compileAsync)return Promise.resolve();const tok=++FB.tok;if(hold)FB.hold=tok;
+  let p;try{p=renderer.compileAsync(scene,camera).catch(e=>console.warn(e))}catch(e){console.warn(e);p=Promise.resolve()}
+  return Promise.race([p,new Promise(r=>setTimeout(r,hold?1500:4000))]).then(()=>{if(FB.hold===tok)FB.hold=0})}
+function qAfter(q,q0,manual,re){UQ.value=q;if(manual)FB.dyn=9;FB.slow=FB.fast=0;FB.cool=FB.t+2.5;
+  for(const fn of QHOOKS){try{if(fn(q,q0))re=true}catch(e){console.error(e)}}
+  if(re&&q!==q0)precompile(true)}
+/*AAA-P0 Ende*/
+function onResize(){const w=innerWidth,h=innerHeight,pr=qPR();renderer.setPixelRatio(pr);renderer.setSize(w,h,false);composer.setPixelRatio(pr);composer.setSize(w,h);
   camera.aspect=w/h;camera.updateProjectionMatrix();water.getRenderTarget().setSize(Math.round(w*pr*.5),Math.round(h*pr*.5));fx.uniforms.uRes.value.set(w*pr,h*pr);tiltH.uniforms.uStep.value.set(3.2/w,0);tiltV.uniforms.uStep.value.set(0,3.2/h);US.value=h*pr/(2*Math.tan(camera.fov*Math.PI/360))}
 addEventListener('resize',onResize);
-function setQuality(q,manual){Q=q;if(manual){qManual=true;try{localStorage.setItem(LSQ,String(q))}catch(e){}}
+function setQuality(q,manual){q=Math.max(0,Math.min(2,q|0));const q0=Q,re=!!q!==!!q0;Q=q;if(manual){qManual=true;try{localStorage.setItem(LSQ,String(q))}catch(e){}}
   water.visible=!!q;waterLow.visible=!q;gtao.enabled=aoMix.enabled=!!q;CSU.value=q?.5:1;renderer.shadowMap.enabled=!!q;moon.castShadow=!!q;
-  for(const t of[composer.renderTarget1,composer.renderTarget2]){t.samples=q?4:0;t.dispose()}
-  scene.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true)});
-  for(const k in B)B[k].mat.needsUpdate=true;$('#qLbl').textContent=tr(q?'Hoch':'Schonend');onResize()}
+  for(const t of[composer.renderTarget1,composer.renderTarget2])if(t.samples!==(q?4:0)){t.samples=q?4:0;t.dispose()}
+  if(re)scene.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true)});
+  if(re)for(const k in B)B[k].mat.needsUpdate=true;$('#qLbl').textContent=tr(QN[q]);onResize();qAfter(q,q0,manual,re)}
 // ============================================================ Ton (Tone.js): Synth-Pad, Bass, Pluck pro Etage, Regenrauschen
 const AU={on:false,ready:false};
 async function audioInit(){if(AU.ready)return true;if(!window.Tone)return false;try{await Tone.start();
@@ -2558,7 +2601,7 @@ $('#language').onchange=e=>{
   translateLabels();translateTools();stats();progUI();updateIntroHint();updatePullHint();updateSaveNote();
   $('#rowHintP').textContent=tr(HINTS[state.tool]||'')+(state.tool==='park'?tr(HINTS.parkRoof):'');
   $('#tLbl').textContent=tr(tiltOn?'An':'Aus');
-  $('#qLbl').textContent=tr(Q?'Hoch':'Schonend');
+  $('#qLbl').textContent=tr(QN[Q]);
   $('#rLbl').textContent=tr(retro?'An':'Aus');
   $('#toast').classList.remove('show');
 };
@@ -2570,7 +2613,7 @@ menu.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const m=b
   else if(m==='copy'){const code=encode(snap());try{await navigator.clipboard.writeText(code);toast('Stadt-Code kopiert')}catch(err){openDlg('copy',code)}}
   else if(m==='paste')openDlg('paste','');
   else if(m==='orbit')toggleOrbit();else if(m==='photo')photo(true);else if(m==='tilt')toggleTilt();
-  else if(m==='quality'){setQuality(Q?0:1,true);toast(Q?'Effekte: Hoch':'Effekte: Schonend')}
+  else if(m==='quality'){setQuality((Q+1)%3,true);toast('Effekte: '+QN[Q])}
   else if(m==='retro'){retro=!retro;fx.uniforms.uScan.value=retro?.09:0;fx.uniforms.uCA.value=retro?2.2:.4;$('#rLbl').textContent=tr(retro?'An':'Aus')}
   if(m!=='quality'&&m!=='retro'&&m!=='tilt')menuOpen(false)};
 const dlg=$('#dlg');let dlgMode='';
@@ -2721,12 +2764,15 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;UT.val
   if(tiltOn){tiltV3.copy(faceHL.visible?faceHL.position:controls.target).project(camera);const fy=Math.max(.15,Math.min(.85,(tiltV3.y+1)/2));   // beim Zielen mit Neon liegt die scharfe Zone auf der Fläche
    tiltR+=(fy-tiltR)*Math.min(1,dt*4);tiltH.uniforms.uR.value=tiltV.uniforms.uR.value=tiltR}
   glitchV*=Math.pow(.02,dt);fx.uniforms.uGlitch.value=glitchV;
-  composer.render();
-  if(!fpsDone){fpsT+=dt;if(fpsT>2){fpsN++;if(fpsT>6){fpsDone=true;const fps=fpsN/4;if(fps<24&&Q&&!qManual){setQuality(0,false);toast('Effekte reduziert, damit alles flüssig läuft')}}}}
+  if(!FB.hold)composer.render();
+  frameBudget(now);
   requestAnimationFrame(frame)}
-requestAnimationFrame(t=>{last=t;frame(t);const l=$('#load');l.style.opacity='0';setTimeout(()=>l.remove(),900)});
+/*AAA-P0*/ if(intro)intro.pause();
+precompile(false).then(()=>{if(intro)intro.resume();requestAnimationFrame(t=>{last=t;FB.prev=t;frame(t);const l=$('#load');l.style.opacity='0';setTimeout(()=>l.remove(),900)})});
 window.NEON={renderer,   // renderer: für tests/metriken.py (Draw-Calls, Dreiecke)
   STAT,get crowns(){return CROWN.size},skyList:SKYL,autoSigns:(i,j)=>autoList(G[ix(i,j)],ix(i,j)),neonCover,BBON,gcarList:gcars,PROG,progEval,progReset,progCommit,inArea,get heliPads(){return[...new Set(HELI.values())].length},trains,signCover,wideOf,faceHL,setHour,setWeather,nextDaytime,wth,get hour(){return hour},AP,idleState:()=>({idle,mouseXY,over:overUI(),can:canIdle()}),roadAxis,roadKind,setPullMode,killIntro,get G(){return G},set G(v){G=v},rebuild,snap,load,restore,pick,makePlan,apply,setTool,generate,state,STATS,B,undo,redo,rectPlan,extrude,pullApply,regionOf,topRegion,botRegion,sideRegion,project,setQuality,setTilt,camera,controls,hl,keys,KV,topOf,rng,segOf,get tiltOn(){return tiltOn},get gcars(){return gcars.length},get undoN(){return undoS.length},get T(){return T}};
+/*AAA-P0*/ Object.defineProperties(window.NEON,{Q:{get(){return Q}},qManual:{get(){return qManual}},pixelRatio:{get(){return renderer.getPixelRatio()}},onQuality:{value:onQuality},precompile:{value:precompile},FB:{value:FB},
+  autoRes:{get(){return FB.on},set(v){FB.on=!!v;FB.slow=FB.fast=0;if(!v&&FB.dyn<9){FB.dyn=9;onResize()}}}});   // autoRes=false: Regelung aus, Pixeldichte zurück auf den Nennwert der Stufe
 }
 </script>
 <script>setTimeout(function(){var l=document.getElementById('load');if(l&&!window.NEON){document.getElementById('loadP').textContent=tr('three.js konnte nicht geladen werden. Prüfe die Verbindung und lade die Seite neu.');}},15000);</script>
