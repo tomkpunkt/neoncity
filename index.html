@@ -880,14 +880,14 @@ const BOUNCE={a:{value:new THREE.Color()},b:{value:new THREE.Color()},s:{value:.
 // Kanäle: rgb = Lichtfarbe (linear, HDR), a = mittlere Höhe der Quellen (für die Abschwächung nach oben/unten).
 // Tageszeit: Stärke hängt am Bounce-Stützpunkt (uBS: Nacht 0,8 → Tag 0,14), d. h. Tag/Nacht/Wetter ändern nur Uniforms, kein Neubau.
 const LM_N=128,LM_E=24;   // Texel je Seite, Kantenlänge in Welt-Einheiten (Feld ±10 plus Rand); 1 Feld ≈ 5,3 Texel (Licht ist niederfrequent)
-function lichtTex(){const t=new THREE.DataTexture(new Uint16Array(LM_N*LM_N*4),LM_N,LM_N,THREE.RGBAFormat,THREE.HalfFloatType);   // Half-Float: in WebGL2 immer linear filterbar (auch Handy)
+function lichtTex(n=LM_N){const t=new THREE.DataTexture(new Uint16Array(n*n*4),n,n,THREE.RGBAFormat,THREE.HalfFloatType);   // Half-Float: in WebGL2 immer linear filterbar (auch Handy)
   t.magFilter=t.minFilter=THREE.LinearFilter;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;t.generateMipmaps=false;t.needsUpdate=true;return t}
-const LICHT={lm:{value:lichtTex()},on:{value:0},gain:12,bakes:0,ms:0,L:null,src:0};
+const LICHT={lm:{value:lichtTex()},on:{value:0},gain:10,bakes:0,ms:0,L:null,src:0};
 // Leucht-Eimer, Gewicht (Helligkeit je Fläche), 1 = flach an der Fassade (Klecks vor die Fassade rücken); Blinker zählen gemittelt, Spiegel-Decals (refl) gar nicht
 const LICHT_SRC=[['win',.15,1],['winR',.15],['winC',.15],['shop',1,1],['glow',1],['gsph',1.3],['tree',.5],['strutG',.8],['ring',.8],['arch',.8],['sign',1.4],['ad',.7,1],['adP',.7,1],['blink',.25]];
 // Segmentweise Kastenfilter-Unschärfe (gleitende Summe, O(n) unabhängig vom Radius) über ch Kanäle, it Durchgänge je Richtung.
 // bar (optional, Uint8 je Texel): Licht fließt nur zwischen Texeln derselben Klasse (gegen Light Leaking durch Wände).
-function lichtBlur(A,ch,r,it,bar){const n=LM_N,P=new Float64Array((n+1)*ch),T=new Float32Array(n*ch),k=1/(2*r+1);
+function lichtBlur(A,ch,r,it,bar,n=LM_N){const P=new Float64Array((n+1)*ch),T=new Float32Array(n*ch),k=1/(2*r+1);
   for(let pass=0;pass<it*2;pass++){const hor=pass%2===0,st=hor?1:n;
     for(let l=0;l<n;l++){const b0=hor?l*n:l;
       for(let s=0;s<n;){const cl=bar?bar[b0+s*st]:0;let e=s;if(bar)while(e+1<n&&bar[b0+(e+1)*st]===cl)e++;else e=n-1;
@@ -897,7 +897,15 @@ function lichtBlur(A,ch,r,it,bar){const n=LM_N,P=new Float64Array((n+1)*ch),T=ne
         for(let i=s;i<=e;i++){const o=(b0+i*st)*ch,ti=i*ch;for(let c=0;c<ch;c++)A[o+c]=T[ti+c]}
         s=e+1}}}
   return A}
-function lichtUpload(tex,A,ch,map){const d=tex.image.data,h=THREE.DataUtils.toHalfFloat;for(let i=0,n=LM_N*LM_N;i<n;i++){const v=map(A,i*ch);for(let c=0;c<4;c++)d[i*4+c]=h(v[c])}tex.needsUpdate=true}
+const _lf=new Float32Array(1),_lu=new Uint32Array(_lf.buffer);
+function lichtHalf(v){_lf[0]=v;const x=_lu[0],e=((x>>>23)&255)-112;return((x>>>16)&32768)|(e<=0?0:e>30?31744:(e<<10)|((x>>>13)&1023))}   // schnell, ohne Subnormale (Werte < 6e-5 → 0)
+function lichtUpload(tex,F){const d=tex.image.data;for(let i=0;i<F.length;i++)d[i]=lichtHalf(F[i]);tex.needsUpdate=true}   // F: RGBA-Float32 in Texturgröße
+// Kastenfilter ohne Sperrmaske, ein Kanal (gleitende Summe; außerhalb = 0)
+function lichtBlur1(A,n,r,it){const T=new Float32Array(n),k=1/(2*r+1);
+  for(let p=0;p<it*2;p++){const st=p%2?n:1;for(let l=0;l<n;l++){const b=p%2?l:l*n;let acc=0;for(let i=0;i<=r&&i<n;i++)acc+=A[b+i*st];
+    for(let i=0;i<n;i++){T[i]=acc*k;if(i+r+1<n)acc+=A[b+(i+r+1)*st];if(i-r>=0)acc-=A[b+(i-r)*st]}
+    for(let i=0;i<n;i++)A[b+i*st]=T[i]}}
+  return A}
 const _lbb=new Map();   // Bounding-Box je Grundgeometrie
 function lichtEach(b,fn){if(!b||!b.n)return;let bb=_lbb.get(b.base);if(!bb){b.base.computeBoundingBox();const q=b.base.boundingBox;bb=[(q.min.x+q.max.x)/2,(q.min.y+q.max.y)/2,(q.min.z+q.max.z)/2,(q.max.x-q.min.x)/2,(q.max.y-q.min.y)/2,(q.max.z-q.min.z)/2];_lbb.set(b.base,bb)}
   const M=b.M,[cx,cy,cz,hx,hy,hz]=bb;   // Welt-AABB je Instanz: Mitte = M·c, Halbachsen = |M|·h
@@ -905,27 +913,64 @@ function lichtEach(b,fn){if(!b||!b.n)return;let bb=_lbb.get(b.base);if(!bb){b.ba
     const ex=Math.abs(M[o])*hx+Math.abs(M[o+4])*hy+Math.abs(M[o+8])*hz,ey=Math.abs(M[o+1])*hx+Math.abs(M[o+5])*hy+Math.abs(M[o+9])*hz,ez=Math.abs(M[o+2])*hx+Math.abs(M[o+6])*hy+Math.abs(M[o+10])*hz;
     fn(n,x,y,z,ex,ey,ez,M,o)}}
 function lichtBake(extra){const t0=performance.now(),n=LM_N,s=n/LM_E,h0=LM_E/2,CH=5,L=new Float32Array(n*n*CH);let cnt=0;   // Kanäle: r,g,b, Σw·lum·y, Σw·lum
-  const splat=(x,y,z,r,g,bl,w)=>{const fx=(x+h0)*s-.5,fz=(z+h0)*s-.5,i0=Math.floor(fx),j0=Math.floor(fz),ax=fx-i0,az=fz-j0,lum=(r+g+bl)/3*w;if(!(lum>0))return;cnt++;
-    for(const[i,j,f]of[[i0,j0,(1-ax)*(1-az)],[i0+1,j0,ax*(1-az)],[i0,j0+1,(1-ax)*az],[i0+1,j0+1,ax*az]]){if(i<0||j<0||i>=n||j>=n||!f)continue;const o=(j*n+i)*CH,q=w*f;
-      L[o]+=r*q;L[o+1]+=g*q;L[o+2]+=bl*q;L[o+3]+=lum*f*y;L[o+4]+=lum*f}};
+  const put=(i,j,f,y,r,g,bl,w,lum)=>{if(i<0||j<0||i>=n||j>=n||!f)return;const o=(j*n+i)*CH,q=w*f;L[o]+=r*q;L[o+1]+=g*q;L[o+2]+=bl*q;L[o+3]+=lum*f*y;L[o+4]+=lum*f};
+  const splat=(x,y,z,r,g,bl,w)=>{const fx=(x+h0)*s-.5,fz=(z+h0)*s-.5,i0=Math.floor(fx),j0=Math.floor(fz),ax=fx-i0,az=fz-j0,lum=(r+g+bl)/3*w;if(!(lum>0))return;cnt++;   // bilinear auf 4 Texel
+    put(i0,j0,(1-ax)*(1-az),y,r,g,bl,w,lum);put(i0+1,j0,ax*(1-az),y,r,g,bl,w,lum);put(i0,j0+1,(1-ax)*az,y,r,g,bl,w,lum);put(i0+1,j0+1,ax*az,y,r,g,bl,w,lum)};
   for(const[pre,wt,push]of LICHT_SRC)for(const k of B[pre]?[pre]:[0,1,2,3].map(q=>pre+q)){const b=B[k];if(!b)continue;const pl=b.base===GEO.plane;
     lichtEach(b,(i,x,y,z,ex,ey,ez,M,o)=>{const C=b.C,a=Math.min(1,pl?Math.hypot(M[o],M[o+2])*M[o+5]:4*(ex*ey+ey*ez+ex*ez)),w=wt*a;
       if(push){const nx=M[o+8],nz=M[o+10],nl=Math.hypot(nx,nz)||1;x+=nx/nl*.22;z+=nz/nl*.22}   // Flächen an Fassaden: Klecks vor die Fassade, auf die Straße
       splat(x,y,z,C[i*3],C[i*3+1],C[i*3+2],w)})}
   if(extra)for(const e of extra)splat(...e);
   const bar=LICHT.bar?LICHT.bar():null;
-  const W=lichtBlur(Float32Array.from(L),CH,9,2,bar);lichtBlur(L,CH,4,3,bar);   // eng (≈0,8 Felder) plus weiter Hof (≈2 Felder)
+  lichtBlur(L,CH,4,2,bar);const W=lichtBlur(Float32Array.from(L),CH,9,1,bar);   // eng (≈0,7 Felder) plus weiter Hof (darauf aufgesetzt, ≈2 Felder)
   for(let i=0;i<L.length;i++)L[i]+=.35*W[i];
-  const g=LICHT.gain*s*s*.05;   // Normierung: Summe je Fläche statt je Texel (unabhängig von LM_N)
-  lichtUpload(LICHT.lm.value,L,CH,(A,o)=>[A[o]*g,A[o+1]*g,A[o+2]*g,A[o+4]>1e-6?A[o+3]/A[o+4]:0]);
+  const g=LICHT.gain*s*s*.05,F=new Float32Array(n*n*4);   // Normierung: Summe je Fläche statt je Texel (unabhängig von LM_N)
+  for(let i=0,o=0;i<n*n;i++,o+=CH){F[i*4]=L[o]*g;F[i*4+1]=L[o+1]*g;F[i*4+2]=L[o+2]*g;F[i*4+3]=L[o+4]>1e-6?L[o+3]/L[o+4]:0}
+  lichtUpload(LICHT.lm.value,F);
   LICHT.L=L;LICHT.src=cnt;LICHT.on.value=1;LICHT.bakes++;LICHT.ms=performance.now()-t0}
+// Backen nach dem Neubau: nicht im selben Aufruf, sondern kurz danach und gebündelt (beim Ziehen baut die Stadt je Mausbewegung neu;
+// dann höchstens alle 150 ms). Das neue Bild erscheint sofort, das Licht folgt ein, zwei Bilder später. Tests: NEON.licht.flush().
+let _lT=0,_lLast=-1e9;
+function lichtSoon(){if(_lT)return;const w=Math.max(0,150-(performance.now()-_lLast));_lT=setTimeout(lichtFlush,_lLast<0?0:w)}
+function lichtFlush(){if(_lT){clearTimeout(_lT);_lT=0}_lLast=performance.now();lichtBake()}
+LICHT.flush=lichtFlush;LICHT.pending=()=>!!_lT;
 // Lichtkarte am Ort (x,z) nach der Normierung, für Tests: [r,g,b,Höhe]
 LICHT.at=(x,z)=>{const n=LM_N,i=Math.max(0,Math.min(n-1,Math.round((x+LM_E/2)*n/LM_E-.5))),j=Math.max(0,Math.min(n-1,Math.round((z+LM_E/2)*n/LM_E-.5))),o=(j*n+i)*5,L=LICHT.L,g=LICHT.gain*(n/LM_E)**2*.05;return L?[L[o]*g,L[o+1]*g,L[o+2]*g,L[o+4]>1e-6?L[o+3]/L[o+4]:0]:null};
+// ----- Höhenkarte (P4): top-down Max-Höhe je Texel aus den Instanz-Eimern (Welt-AABB je Instanz), im selben Neubau-Durchgang.
+// Statt Orthokamera + Tiefen-Readback (GPU-Stall) direkt aus den Instanzdaten gerastert: gleiches Ergebnis für Quader, keine Rückleserei.
+// Kanäle: r = Max-Höhe, g/b/a = Höhe weichgezeichnet (≈0,2 / 0,5 / 1,1 Felder). Daraus in popify: Himmels-Sicht (Gassen und
+// Fassadenfüße dunkler, Hemi/Env gedämpft), Kontaktschatten am Boden, Specular Occlusion (nasser Asphalt in Gassen spiegelt weniger).
+// Außerdem Sperrmaske der Lichtkarte: Gebäudekörper, die bis zum Boden reichen, trennen Straßen-Licht von Dach-Licht (kein Light Leaking).
+const HM_N=256;LICHT.hm={value:lichtTex(HM_N)};LICHT.sky={value:1};LICHT.cs={value:1};LICHT.H=null;
+const LICHT_BAR=/^(body|q|f)\d/;   // Gebäudekörper (Viertel und Füllstücke inklusive)
+function lichtHeights(){const n=HM_N,s=n/LM_E,h0=LM_E/2,HR=new Float32Array(n*n),nl=LM_N,sl=nl/LM_E,bar=new Uint8Array(nl*nl);
+  const span=(c,e,sc,N)=>[Math.max(0,Math.ceil((c-e+h0)*sc-.5)),Math.min(N-1,Math.floor((c+e+h0)*sc-.5))];
+  for(const k in B){const b=B[k];if(!b.o.cast)continue;const wall=LICHT_BAR.test(k);
+    lichtEach(b,(i,x,y,z,ex,ey,ez)=>{if(ex<.035&&ez<.035)return;const top=y+ey;   // Antennen, Seile: zu dünn
+      const[i0,i1]=span(x,ex,s,n),[j0,j1]=span(z,ez,s,n);for(let j=j0;j<=j1;j++)for(let q=i0;q<=i1;q++){const t=j*n+q;if(top>HR[t])HR[t]=top}
+      if(wall&&y-ey<D+.4){const[a0,a1]=span(x,ex-.02,sl,nl),[c0,c1]=span(z,ez-.02,sl,nl);for(let j=c0;j<=c1;j++)for(let q=a0;q<=a1;q++)bar[j*nl+q]=1}})}
+  const G1=lichtBlur1(Float32Array.from(HR),n,2,2),G2=lichtBlur1(Float32Array.from(G1),n,6,1),G3=lichtBlur1(Float32Array.from(G2),n,13,1);   // gestaffelt: jede Stufe baut auf der vorigen auf
+  const H4=new Float32Array(n*n*4);for(let i=0;i<n*n;i++){H4[i*4]=HR[i];H4[i*4+1]=G1[i];H4[i*4+2]=G2[i];H4[i*4+3]=G3[i]}
+  lichtUpload(LICHT.hm.value,H4);LICHT.H=H4;LICHT.B8=bar;return bar}
+LICHT.bar=lichtHeights;
+// Höhenkarte am Ort (x,z), für Tests: [max, eng, mittel, weit]
+LICHT.hAt=(x,z)=>{const n=HM_N,i=Math.max(0,Math.min(n-1,Math.round((x+LM_E/2)*n/LM_E-.5))),j=Math.max(0,Math.min(n-1,Math.round((z+LM_E/2)*n/LM_E-.5))),o=(j*n+i)*4,H=LICHT.H;return H?Array.from(H.subarray(o,o+4)):null};
 // Shader-Teil (aus popify für bounce/wuv-Materialien): Lichtkarte als Emission, Sinus-Bounce wird abgeschwächt, solange die Karte da ist.
 // Wände lesen die Karte 0,35 vor sich (Normale), so nehmen sie das Licht ihrer Straßenseite an; nach oben klingt es ab, nach unten kaum.
 const LICHT_SIN='totalEmissiveRadiance+=mix(uBA,uBB,bm)*bh*uBS*diffuseColor.rgb;}';
-function lichtPatch(sh){Object.assign(sh.uniforms,{uLM:LICHT.lm,uLMon:LICHT.on});
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uLM;uniform float uLMon;');
+function lichtPatch(sh){Object.assign(sh.uniforms,{uLM:LICHT.lm,uLMon:LICHT.on,uHM:LICHT.hm,uSkyK:LICHT.sky,uConK:LICHT.cs});
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uLM,uHM;uniform float uLMon,uSkyK,uConK;');
+  // P4: nach aomap_fragment (dort wirkt sonst nur eine aoMap) indirektes Licht und Spiegelung mit der Höhenkarte dämpfen.
+  // Himmels-Sicht: Wände messen 0,55 vor sich (die Gasse bzw. das Gegenüber), Böden und Dächer am Ort; o = wie weit die Umgebung höher ist.
+  sh.fragmentShader=sh.fragmentShader.replace('#include <aomap_fragment>',`#include <aomap_fragment>
+{vec3 hnw=normalize(vNw);float hup=smoothstep(0.5,0.9,hnw.y);
+vec4 hA=texture2D(uHM,(vWp.xz+hnw.xz*0.55)/${LM_E.toFixed(1)}+0.5),hC=texture2D(uHM,vWp.xz/${LM_E.toFixed(1)}+0.5);
+float oB=clamp((hA.b-vWp.y)/1.6,0.0,1.0),oA=clamp((hA.a-vWp.y)/3.5,0.0,1.0);
+float hsky=1.0-uSkyK*(0.35*oB+0.25*oA);
+float hcon=uConK*hup*clamp((hC.g-vWp.y-0.03)/0.45,0.0,1.0);
+reflectedLight.indirectDiffuse*=hsky*(1.0-0.5*hcon);
+reflectedLight.indirectSpecular*=mix(1.0,hsky*hsky,0.7)*(1.0-0.5*hcon);
+reflectedLight.directDiffuse*=1.0-0.35*hcon;reflectedLight.directSpecular*=1.0-0.35*hcon;}`);
   if(!sh.fragmentShader.includes(LICHT_SIN)){console.warn('AAA-LICHT: Bounce-Zeile nicht gefunden');return}
   sh.fragmentShader=sh.fragmentShader.replace(LICHT_SIN,`totalEmissiveRadiance+=mix(uBA,uBB,bm)*bh*uBS*diffuseColor.rgb*(1.0-0.55*uLMon);}
 {vec3 lnw=normalize(vNw);vec4 lm=texture2D(uLM,(vWp.xz+lnw.xz*0.35)/${LM_E.toFixed(1)}+0.5);lm.rgb=max(mix(vec3(dot(lm.rgb,vec3(0.333))),lm.rgb,1.35),0.0);   // etwas satter: Mischlicht vieler Quellen wird sonst grau
@@ -2619,7 +2664,8 @@ function stats(){
   $('#dist').textContent=districtLabel()
 }
 function rebuild(){streetMarks.clear();buildAll();buildStreetGraph();rebuildAux();rebuildTrains();updLanes();rebuildPeds();rebuildGCars();stats()}
-/*AAA-LICHT*/ rebuild=(f=>function(){f();lichtBake()})(rebuild);   // nach jedem Neubau Lichtkarte neu backen
+/*AAA-LICHT*/ rebuild=(f=>function(){f();lichtSoon()})(rebuild);   // nach jedem Neubau Licht- und Höhenkarte neu backen (gebündelt, s. lichtSoon)
+/*AAA-LICHT*/ onQuality(q=>{LICHT.sky.value=q?.6:1;LICHT.cs.value=q?.55:1});   // Höhenkarten-AO: Q0 voll (kein GTAO), ab Hoch schwächer, sonst doppelt mit GTAO
 let glitchV=0;const glitch=v=>{glitchV=Math.max(glitchV,v)};
 const hintEl=$('#hint');let hintN=0;function updateIntroHint(){hintEl.textContent=tr(coarse?'Ein Finger baut und zieht Flächen · zwei Finger drehen und zoomen · lange drücken reißt ab':'Linke Maustaste baut und zieht · rechts ziehen dreht · Rechtsklick reißt ab · Rad zoomt · WASD schiebt · 1–8 Werkzeug · Strg+Z zurück')}
 updateIntroHint();

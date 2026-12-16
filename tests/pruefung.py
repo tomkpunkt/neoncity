@@ -110,14 +110,27 @@ def fortschritt(pg):
 
 
 def licht(pg, meldungen):
-    """AAA-LICHT: Neon-Lichtkarte (P1)."""
-    erg = pg.evaluate(LEER + """;(()=>{const L=NEON.licht,b0=L.bakes,lum=v=>v[0]+v[1]+v[2],G=NEON.G;let leer=0;for(let x=-9;x<=9;x+=.5)for(let z=-9;z<=9;z+=.5)leer=Math.max(leer,lum(L.at(x,z)));
-      const mk=sg=>{G[10*20+10]={g:0,m:63,s:1,c:0,sg,na:1};for(const n of[11*20+10,11*20+9,11*20+11])G[n]={g:1,m:0,s:0,c:0,sg:[]};NEON.rebuild()};
+    """AAA-LICHT: Neon-Lichtkarte (P1) und Höhenkarte (P4)."""
+    erg = pg.evaluate(LEER + """;(()=>{const L=NEON.licht;L.flush();const b0=L.bakes,lum=v=>v[0]+v[1]+v[2],G=NEON.G;let leer=0;for(let x=-9;x<=9;x+=.5)for(let z=-9;z<=9;z+=.5)leer=Math.max(leer,lum(L.at(x,z)));
+      const mk=sg=>{G[10*20+10]={g:0,m:63,s:1,c:0,sg,na:1};for(const n of[11*20+10,11*20+9,11*20+11])G[n]={g:1,m:0,s:0,c:0,sg:[]};NEON.rebuild();L.flush()};
       mk([]);const M=NEON.B.sign,n0=M.n;mk([[1,2,0]]);if(M.n<=n0)return{fehler:'kein Schild'};const o=M.n-1,sx=M.M[o*16+12],sz=M.M[o*16+14],col=Array.from(M.C.slice(o*3,o*3+3)),mit=L.at(sx,sz);mk([]);const ohne=L.at(sx,sz);
       const d=[0,1,2].map(k=>mit[k]-ohne[k]),fern=L.at(sx+6,sz+6);return{bakes:L.bakes-b0,leer,ms:L.ms,d,col,fern:lum(fern),w:L.lm.value.image.width,on:L.on.value}})()""")
     pruefe('Lichtkarte wird bei jedem Neubau gebacken (Textur da, leer = schwarz)', erg.get('bakes', 0) >= 3 and erg.get('w') == 128 and erg.get('leer', 1) < 1e-4 and erg.get('on') == 1, str(erg))
     d, col = erg.get('d', [0, 0, 0]), erg.get('col', [0, 0, 0])
     pruefe('Leuchtschild färbt die Lichtkarte daneben in seiner Farbe', sum(d) > 0.05 and d.index(max(d)) == col.index(max(col)) and erg.get('fern', 1) < 0.02, f"Zuwachs {[round(v, 3) for v in d]}, Schildfarbe {[round(v, 2) for v in col]}, fern {erg.get('fern')}, {erg.get('ms', 0):.0f} ms")
+    # P4: Höhenkarte, Sperrmaske gegen Light Leaking, Stärke je Stufe
+    erg = pg.evaluate(LEER + """;(()=>{const L=NEON.licht,G=NEON.G;G[10*20+10]={g:0,m:1023,s:0,c:0,sg:[],na:1};NEON.rebuild();L.flush();
+      return{dach:L.hAt(0.5,0.5),frei:L.hAt(7,7),fuss:L.hAt(1.1,0.5),gasse:L.hAt(1.6,0.5)}})()""")
+    pruefe('Höhenkarte: Turm mit 10 Etagen, freies Feld 0, Fassadenfuß mit Kontakt-/Himmelsverdeckung', erg['dach'][0] > 6.2 and max(erg['frei']) < 0.01 and erg['fuss'][1] > 0.5 and erg['fuss'][2] > erg['gasse'][2] > 0.1, str({k: [round(x, 2) for x in v] for k, v in erg.items()}))
+    erg = pg.evaluate(LEER + """;(()=>{const L=NEON.licht,G=NEON.G,src=[[0.5,1.0,-0.25,3,0,3,1]],lum=v=>v[0]+v[1]+v[2];
+      const mess=wand=>{for(const i of[9,10,11])G[10*20+i]=wand?{g:0,m:3,s:1,c:0,sg:[],na:1}:{g:0,m:0,s:0,c:0,sg:[]};NEON.rebuild();L.flush();const a=[L.at(0.5,-0.4),L.at(0.5,1.4)];NEON.lichtBake(src);const b=[L.at(0.5,-0.4),L.at(0.5,1.4)];return[lum(b[0])-lum(a[0]),lum(b[1])-lum(a[1])]};
+      return{offen:mess(false),wand:mess(true)}})()""")
+    o, w = erg['offen'], erg['wand']
+    pruefe('Lichtkarte leckt nicht durch Wände (Sperrmaske aus der Höhenkarte)', o[1] > 0.02 and w[0] > 0.02 and w[1] < 0.2 * o[1], f'offen vorn/hinten {o[0]:.3f}/{o[1]:.3f}, mit Wand {w[0]:.3f}/{w[1]:.3f}')
+    stufen = pg.evaluate("(()=>{const r=[];for(const q of[0,1,2]){NEON.setQuality(q,false);r.push([NEON.licht.sky.value,NEON.licht.cs.value])}NEON.setQuality(1,false);return r})()")
+    pg.wait_for_timeout(1500)
+    shader = [m for m in meldungen if 'Shader Error' in m or 'WebGLProgram' in m or 'AAA-LICHT' in m]
+    pruefe('Höhenkarten-AO je Stufe (Schonend voll, ab Hoch schwächer) und Shader fehlerfrei', stufen[0] == [1, 1] and stufen[1][0] < 1 and stufen[1] == stufen[2] and not shader, f"{stufen}; {'; '.join(shader[:2])}")
 
 
 def wxp(i):
